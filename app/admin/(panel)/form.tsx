@@ -5,6 +5,10 @@ import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Action, Res } from "../result";
 
+/* ---------- ⋯ menyu konteksti (RowMenu ui.tsx-də) ---------- */
+export const MenuCtx = createContext<{ close: () => void }>({ close: () => {} });
+export const useMenu = () => useContext(MenuCtx);
+
 /* ---------- Toast ---------- */
 type Toast = { id: number; text: string; kind: "ok" | "err" };
 const ToastCtx = createContext<(text: string, kind?: "ok" | "err") => void>(() => {});
@@ -109,29 +113,31 @@ export function FormActions({ cancelHref, saveLabel = "Yadda saxla" }: { cancelH
 }
 
 /* ---------- Bir kliklik əməliyyat (menyu bəndi və ya kiçik düymə) ---------- */
-export function ActionButton({ action, fields, children, success = "Yadda saxlandı", className = "a-menu-item" }: {
-  action: Action; fields: Record<string, string>; children: React.ReactNode; success?: string; className?: string;
+export function ActionButton({ action, fields, children, success = "Yadda saxlandı", className = "a-menu-item", icon }: {
+  action: Action; fields: Record<string, string>; children: React.ReactNode; success?: string; className?: string; icon?: React.ReactNode;
 }) {
   const toast = useToast();
+  const menu = useMenu();
   const [busy, setBusy] = useState(false);
   return (
-    <button type="button" className={className} disabled={busy} aria-busy={busy} onClick={async () => {
+    <button type="button" role={className.includes("a-menu-item") ? "menuitem" : undefined} className={className} disabled={busy} aria-busy={busy} onClick={async () => {
       setBusy(true);
       const fd = new FormData();
       Object.entries(fields).forEach(([k, v]) => fd.set(k, v));
       const r = await run(action, fd);
       setBusy(false);
       (r.ok ? toast(r.msg ?? success) : toast(r.error, "err"));
-      (document.activeElement?.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
-    }}>{busy ? <span className="a-spin" aria-hidden /> : null}{children}</button>
+      menu.close();
+    }}>{busy ? <span className="a-spin" aria-hidden /> : icon}{children}</button>
   );
 }
 
 /* ---------- Silmə: təsdiq pəncərəsi ---------- */
-export function ConfirmDelete({ action, id, label = "Sil", title, text, asMenuItem, extra, success = "Silindi" }: {
-  action: Action; id: string; label?: string; title: string; text?: string; asMenuItem?: boolean; extra?: Record<string, string>; success?: string;
+export function ConfirmDelete({ action, id, label = "Sil", title, text, asMenuItem, extra, success = "Silindi", icon }: {
+  action: Action; id: string; label?: string; title: string; text?: string; asMenuItem?: boolean; extra?: Record<string, string>; success?: string; icon?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const menu = useMenu();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -142,7 +148,7 @@ export function ConfirmDelete({ action, id, label = "Sil", title, text, asMenuIt
   }, []);
   return (
     <>
-      <button type="button" className={asMenuItem ? "a-menu-item danger" : "a-btn-del"} onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); ref.current?.showModal(); }}>{label}</button>
+      <button type="button" role={asMenuItem ? "menuitem" : undefined} className={asMenuItem ? "a-menu-item danger" : "a-btn-del"} onClick={() => { menu.close(); ref.current?.showModal(); }}>{icon}{label}</button>
       <dialog ref={ref} className="a-dialog" aria-labelledby={`dlg-${id}`}>
         <div className="p-6 grid gap-3">
           <h2 id={`dlg-${id}`} className="a-h2 !text-[22px]">{title}</h2>
@@ -251,4 +257,33 @@ export function RetryButton({ reset }: { reset?: () => void }) {
 export function FieldError({ name }: { name: string }) {
   const err = useContext(FieldsCtx)[name];
   return err ? <p role="alert" className="a-err">{err}</p> : null;
+}
+
+/* ---------- Rəng: real rəng qutusu + HEX yazmaq ---------- */
+const HEX = /^#[0-9a-f]{6}$/i;
+const lightHex = (h: string) => {
+  if (!HEX.test(h)) return true;
+  const n = parseInt(h.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.78;
+};
+export function ColorField({ name = "color", id, defaultValue }: { name?: string; id: string; defaultValue: string }) {
+  const err = useContext(FieldsCtx)[name];
+  const [hex, setHex] = useState((defaultValue || "#B8B5AE").toUpperCase());
+  const valid = HEX.test(hex);
+  const swatch = valid ? hex : "#B8B5AE";
+  return (
+    <div className="a-field">
+      <label className="a-label" htmlFor={id}>Rəng</label>
+      <div className="flex items-center gap-2">
+        {/* Rəng qutusu alətin real rəngini göstərir; kliklə — sistem rəng seçicisi açılır */}
+        <label className="relative w-11 h-11 shrink-0 rounded-[10px] cursor-pointer overflow-hidden" style={{ background: swatch, boxShadow: `inset 0 0 0 1px ${lightHex(swatch) ? "var(--inst-piano-edge)" : "rgb(var(--rgb-graphite) / .12)"}` }}>
+          <span className="sr-only">Rəng seçicisi</span>
+          <input type="color" value={swatch.toLowerCase()} onChange={(e) => setHex(e.target.value.toUpperCase())} className="absolute inset-0 opacity-0 cursor-pointer" tabIndex={-1} aria-hidden />
+        </label>
+        <input id={id} name={name} value={hex} onChange={(e) => { let v = e.target.value.trim().toUpperCase(); if (v && !v.startsWith("#")) v = "#" + v; setHex(v.slice(0, 7)); }}
+          className="a-input a-mono !w-[120px] uppercase" spellCheck={false} autoComplete="off" maxLength={7} aria-invalid={!valid || !!err} aria-describedby={`${id}-hint`} placeholder="#EEECE8" />
+      </div>
+      <p id={`${id}-hint`} className={!valid || err ? "a-err" : "text-[13px] text-[var(--slate)]"}>{!valid ? "HEX formatında yaz: #EEECE8" : err ?? "Saytda alət nöqtəsi və vinil etiketi bu rəngdə görünür."}</p>
+    </div>
+  );
 }

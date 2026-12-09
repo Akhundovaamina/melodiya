@@ -1,5 +1,5 @@
 import {
-  getInstruments, getTeachers, getUpcomingConcert, getPastConcerts, getReviews, getPricing, getContact,
+  getInstruments, getAgeGroups, getTeachers, getUpcomingConcert, getPastConcerts, getReviews, getPricing, getContact,
 } from "@/lib/data";
 import { SiteProvider } from "@/components/SiteProvider";
 import { Header, MobileBar } from "@/components/Header";
@@ -18,8 +18,8 @@ import { Footer } from "@/sections/Footer";
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const [instruments, teachers, concert, past, reviews, pricing, contact] = await Promise.all([
-    getInstruments(), getTeachers(), getUpcomingConcert(), getPastConcerts(), getReviews(), getPricing(), getContact(),
+  const [instruments, teachers, concert, past, reviews, pricing, contact, ageGroups] = await Promise.all([
+    getInstruments(), getTeachers(), getUpcomingConcert(), getPastConcerts(), getReviews(), getPricing(), getContact(), getAgeGroups(),
   ]);
   return (
     <SiteProvider>
@@ -35,7 +35,7 @@ export default async function HomePage() {
         <Prices pricing={pricing} instruments={instruments} />
         <Reviews reviews={reviews} />
         <Faq />
-        <TrialForm instruments={instruments} />
+        <TrialForm instruments={instruments} ageGroups={ageGroups} />
       </main>
       <Footer contact={contact} />
       <MobileBar contact={contact} />

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { requireAdmin, INST_NAMES } from "@/lib/admin";
+import { requireAdmin, getCatalog, type InstRow } from "@/lib/admin";
 import { saveConcert, deleteConcert, setConcertLimit, toggleConcertPublished, moveRegistration, deleteRegistration } from "../../actions";
-import { RowMenu } from "../ui";
+import { RowMenu, MenuDivider } from "../ui";
+import { Icon } from "../icons";
 import { AForm, Field, FieldError, FormActions, Submit, ActionButton, ConfirmDelete } from "../form";
 import { PageHead, Empty, EmptyState, Progress, fmtBaku } from "../kit";
 
@@ -17,6 +18,7 @@ const tel = (p: string) => `tel:${p.replace(/[^\d+]/g, "")}`;
 
 export default async function Concerts({ searchParams }: { searchParams: Promise<{ edit?: string; new?: string }> }) {
   const { sb } = await requireAdmin();
+  const cat = await getCatalog(sb);
   const sp = await searchParams;
   const [{ data: cData, error: e1 }, { data: rData, error: e2 }] = await Promise.all([
     sb.from("concerts").select("*").order("starts_at", { ascending: false }),
@@ -33,7 +35,7 @@ export default async function Concerts({ searchParams }: { searchParams: Promise
     <div className="max-w-[1180px]">
       <PageHead label="Açıq konsert günü" title="Konsertlər" action={!showForm && <Link href="/admin/concerts?new=1" className="a-btn">+ Konsert əlavə et</Link>} />
 
-      {showForm && <ConcertForm key={editing?.id ?? "new"} c={editing} />}
+      {showForm && <ConcertForm key={editing?.id ?? "new"} c={editing} instruments={cat.instruments} />}
 
       <div className="grid gap-6">
         {concerts.map((c) => {
@@ -58,11 +60,10 @@ export default async function Concerts({ searchParams }: { searchParams: Promise
                   <p className="mt-1 text-[14px] text-[var(--slate)]">Proqram: {c.program?.length ?? 0} trek</p>
                 </div>
                 <RowMenu label="Konsert əməliyyatları">
-                  <Link href={`/admin/concerts?edit=${c.id}`} className="a-menu-item">Redaktə et · proqram</Link>
-                  <ActionButton action={toggleConcertPublished} fields={{ id: c.id, to: c.is_published ? "0" : "1" }}>{c.is_published ? "Saytda gizlət" : "Saytda göstər"}</ActionButton>
-                  <div className="border-t border-[var(--line-light)] mt-1 pt-1">
-                    <ConfirmDelete asMenuItem action={deleteConcert} id={c.id} label="Konserti sil" title="Konsert silinsin?" text={`“${c.title}” və ona aid ${list.length} qeydiyyat silinəcək. Bu əməliyyatı geri qaytarmaq olmur.`} />
-                  </div>
+                  <Link href={`/admin/concerts?edit=${c.id}`} role="menuitem" className="a-menu-item">{Icon.edit}Redaktə et · proqram</Link>
+                  <ActionButton action={toggleConcertPublished} icon={c.is_published ? Icon.eyeOff : Icon.eye} fields={{ id: c.id, to: c.is_published ? "0" : "1" }}>{c.is_published ? "Saytda gizlət" : "Saytda göstər"}</ActionButton>
+                  <MenuDivider />
+        <ConfirmDelete asMenuItem icon={Icon.trash} action={deleteConcert} id={c.id} label="Konserti sil" title="Konsert silinsin?" text={`“${c.title}” və ona aid ${list.length} qeydiyyat silinəcək. Bu əməliyyatı geri qaytarmaq olmur.`} />
                 </RowMenu>
               </div>
 
@@ -113,11 +114,10 @@ export default async function Concerts({ searchParams }: { searchParams: Promise
 function RegTable({ rows, moveTo, moveLabel }: { rows: Reg[]; moveTo: string; moveLabel: string }) {
   const menu = (r: Reg) => (
     <RowMenu>
-      <ActionButton action={moveRegistration} fields={{ id: r.id, to: moveTo }}>{moveLabel}</ActionButton>
-      <a href={tel(r.phone)} className="a-menu-item">Zəng et</a>
-      <div className="border-t border-[var(--line-light)] mt-1 pt-1">
-        <ConfirmDelete asMenuItem action={deleteRegistration} id={r.id} title="Qeydiyyat silinsin?" text={`${r.name} · ${r.ticket_no}. Bu əməliyyatı geri qaytarmaq olmur.`} />
-      </div>
+      <ActionButton action={moveRegistration} icon={Icon.move} fields={{ id: r.id, to: moveTo }}>{moveLabel}</ActionButton>
+      <a href={tel(r.phone)} role="menuitem" className="a-menu-item">{Icon.phone}Zəng et</a>
+      <MenuDivider />
+        <ConfirmDelete asMenuItem icon={Icon.trash} action={deleteRegistration} id={r.id} title="Qeydiyyat silinsin?" text={`${r.name} · ${r.ticket_no}. Bu əməliyyatı geri qaytarmaq olmur.`} />
     </RowMenu>
   );
   return (
@@ -152,10 +152,10 @@ function RegTable({ rows, moveTo, moveLabel }: { rows: Reg[]; moveTo: string; mo
   );
 }
 
-function ConcertForm({ c }: { c: ConcertRow | null }) {
+function ConcertForm({ c, instruments }: { c: ConcertRow | null; instruments: InstRow[] }) {
   const p = c ? bakuParts(c.starts_at) : { date: "", time: "18:00" };
   const today = bakuParts(new Date().toISOString()).date;
-  const program: Track[] = [...(c?.program ?? []), ...Array.from({ length: 3 }, () => ({ performer: "", age: null, instrument_slug: "piano", months_studying: null }))];
+  const program: Track[] = [...(c?.program ?? []), ...Array.from({ length: 3 }, () => ({ performer: "", age: null, instrument_slug: instruments[0]?.slug ?? "piano", months_studying: null }))];
   return (
     <AForm action={saveConcert} redirectTo="/admin/concerts" success={c ? "Konsert yeniləndi" : "Konsert əlavə olundu"} className="a-card p-6 grid gap-5 mb-6">
       <h2 className="a-h2">{c ? "Konserti redaktə et" : "Yeni konsert"}</h2>
@@ -180,7 +180,7 @@ function ConcertForm({ c }: { c: ConcertRow | null }) {
             <span className="hidden md:block a-mono text-[var(--slate)]">{String(i + 1).padStart(2, "0")}</span>
             <input name="p_performer" defaultValue={t.performer} placeholder={`Trek ${String(i + 1).padStart(2, "0")} · ifaçı`} aria-label={`Trek ${i + 1}: ifaçının adı`} className="a-input col-span-2 md:col-span-1" />
             <input name="p_age" type="number" inputMode="numeric" min={3} max={99} defaultValue={t.age ?? ""} placeholder="Yaş" aria-label={`Trek ${i + 1}: yaş`} className="a-input a-mono" />
-            <select name="p_instrument" defaultValue={t.instrument_slug} aria-label={`Trek ${i + 1}: alət`} className="a-input">{Object.entries(INST_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+            <select name="p_instrument" defaultValue={t.instrument_slug} aria-label={`Trek ${i + 1}: alət`} className="a-input">{instruments.map((x) => <option key={x.slug} value={x.slug}>{x.name}</option>)}{!instruments.some((x) => x.slug === t.instrument_slug) && <option value={t.instrument_slug}>{t.instrument_slug} (silinib)</option>}</select>
             <input name="p_months" type="number" inputMode="numeric" min={0} max={600} defaultValue={t.months_studying ?? ""} placeholder="Neçə ay" aria-label={`Trek ${i + 1}: neçə aydır oxuyur`} className="a-input a-mono" />
             <select name="p_teacher" defaultValue={t.is_teacher ? "1" : "0"} aria-label={`Trek ${i + 1}: rol`} className="a-input"><option value="0">Tələbə</option><option value="1">Müəllim</option></select>
           </div>

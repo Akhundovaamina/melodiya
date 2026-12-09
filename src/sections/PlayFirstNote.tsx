@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSite } from "@/components/SiteProvider";
 import { playNote } from "@/lib/sound";
 import type { Instrument, InstrumentSlug } from "@/types";
+import { instText } from "@/lib/inst";
 
+// Səsi və səhnəsi hazır olan alətlər; saytda yalnız admində "Saytda göstər" olanlar çıxır
 const PLAYABLE: InstrumentSlug[] = ["piano", "guitar", "tar", "kamancha"];
 const PENTA_STEPS = [0, 2, 4, 7, 9, 12];
 
@@ -16,7 +18,8 @@ export function PlayFirstNote({ instruments }: { instruments: Instrument[] }) {
   const sec = useRef<HTMLElement>(null);
   const [p, setP] = useState(1);
   const [pin, setPin] = useState(false);
-  const [inst, setInst] = useState<InstrumentSlug>("tar");
+  const playable = PLAYABLE.filter((s) => instruments.some((i) => i.slug === s));
+  const [inst, setInst] = useState<InstrumentSlug>(playable.includes("tar") ? "tar" : playable[0] ?? "tar");
   const [count, setCount] = useState(0);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [liked, setLiked] = useState(false);
@@ -67,7 +70,7 @@ export function PlayFirstNote({ instruments }: { instruments: Instrument[] }) {
   const done = count >= 3;
   const nameOf = (s: InstrumentSlug) => {
     const i = instruments.find((q) => q.slug === s);
-    return lang === "az" && i ? i.name : t.instrumentText[s].name;
+    return instText(t, lang, i ?? { slug: s }).name;
   };
   const sort = instruments.find((q) => q.slug === inst)?.sort ?? 0;
 
@@ -99,7 +102,7 @@ export function PlayFirstNote({ instruments }: { instruments: Instrument[] }) {
 
             <p className="mt-10 mono-label text-ink/70">{t.play.choose}</p>
             <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t.play.choose}>
-              {PLAYABLE.map((s) => (
+              {playable.map((s) => (
                 <button key={s} type="button" role="radio" aria-checked={inst === s} onClick={() => { setInst(s); setLiked(false); }} className="chip">
                   {nameOf(s)}
                 </button>

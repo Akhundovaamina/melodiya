@@ -19,8 +19,27 @@ export const STATUS = [
   { v: "enrolled", l: "Qeydiyyatdan keçdi" },
 ] as const;
 
-export const INST_NAMES: Record<string, string> = {
-  piano: "Piano", guitar: "Gitara", tar: "Tar", kamancha: "Kamança", violin: "Skripka", nagara: "Nağara", vocal: "Vokal",
-};
-export const AGE_GROUPS = ["7-12", "13-17", "18-59", "60+"] as const;
+/* ---------- Alətlər və yaş qrupları — bazadan (admin "Məzmun"-da idarə olunur) ---------- */
+export type InstRow = { id: string; slug: string; name: string; short: string; for_who: string; color: string; sort: number; is_published: boolean };
+export type AgeRow = { id: string; code: string; label: string; min_age: number; max_age: number | null; sort: number; is_published: boolean };
+
+export async function getCatalog(sb: Awaited<ReturnType<typeof supabaseServer>>) {
+  const [{ data: inst, error: e1 }, { data: ages, error: e2 }] = await Promise.all([
+    sb.from("instruments").select("*").order("sort"),
+    sb.from("age_groups").select("*").order("sort"),
+  ]);
+  if (e1 || e2) throw new Error("catalog: " + (e1 ?? e2)!.message);
+  const instruments = (inst ?? []) as InstRow[];
+  const ageGroups = (ages ?? []) as AgeRow[];
+  return {
+    instruments,
+    ageGroups,
+    /** Silinmiş alət üçün müraciətdə saxlanan ad (instrument_name) göstərilir */
+    instName: (slug: string | null, stored?: string | null) => (slug ? instruments.find((i) => i.slug === slug)?.name ?? stored ?? slug : "Bilmir"),
+    instColor: (slug: string | null) => (slug ? instruments.find((i) => i.slug === slug)?.color ?? null : null),
+    ageLabel: (code: string) => ageGroups.find((a) => a.code === code)?.label ?? code.replace("-", "–"),
+  };
+}
+/** Köhnə müraciətlərdəki "Həftəsonu" saytdakı forma ilə eyni — "Şənbə" */
+export const fmtTime = (s: string | null | undefined) => (s ?? "").replace(/Həftəsonu/g, "Şənbə");
 export const FORMAT_NAMES: Record<string, string> = { individual: "Fərdi", group: "Qrup", duet: "Duet" };

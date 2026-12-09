@@ -6,6 +6,8 @@ import { InstrumentArt } from "@/components/InstrumentArt";
 import { playNote, SIGNATURE } from "@/lib/sound";
 import { INSTRUMENT_PHOTO, instColor } from "@/lib/media";
 import type { Instrument, InstrumentSlug } from "@/types";
+import { instText } from "@/lib/inst";
+import { isKnown } from "@/types";
 
 export function Instruments({ instruments }: { instruments: Instrument[] }) {
   const { t, lang, sound, goToForm, reducedMotion } = useSite();
@@ -50,7 +52,7 @@ export function Instruments({ instruments }: { instruments: Instrument[] }) {
     if (sound && now - lastSound.current > 160) { lastSound.current = now; playNote(slug, SIGNATURE[slug], 0.6); }
   };
 
-  const txt = (i: Instrument) => (lang === "az" ? { name: i.name, short: i.short, forWho: i.for_who } : t.instrumentText[i.slug]);
+  const txt = (i: Instrument) => instText(t, lang, i);
 
   return (
     <section id="instruments" className="theme-light relative bg-cream py-28 md:py-40" aria-labelledby="instruments-title">
@@ -87,7 +89,7 @@ export function Instruments({ instruments }: { instruments: Instrument[] }) {
                     className="w-full grid grid-cols-[62px_1fr_auto] md:grid-cols-[90px_1fr_260px_40px] items-center gap-3 md:gap-6 py-5 md:py-7 text-left group"
                   >
                     <span className={`inline-flex items-center gap-2 font-mono text-[14px] transition-colors duration-500 ${active ? "text-num" : "text-muted"}`}>
-                      <span aria-hidden className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: instColor(inst.slug), boxShadow: inst.slug === "piano" ? "inset 0 0 0 1px var(--inst-piano-edge)" : undefined }} />
+                      <span aria-hidden className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: isKnown(inst.slug) ? instColor(inst.slug) : inst.color, boxShadow: inst.slug === "piano" ? "inset 0 0 0 1px var(--inst-piano-edge)" : undefined }} />
                       {String(idx + 1).padStart(2, "0")}
                     </span>
                     <span
@@ -104,10 +106,12 @@ export function Instruments({ instruments }: { instruments: Instrument[] }) {
                   <div id={`inst-${inst.slug}`} className="acc" data-open={isOpen} role="region" aria-label={x.name}>
                     <div>
                       <div className="grid lg:grid-cols-[1fr_1fr] gap-8 lg:gap-14 pb-12 pt-2 md:pl-[90px] items-center">
-                        <div className="rounded-[var(--radius-lg)] bg-beige p-4 md:p-8">
-                          <p className="mono-label text-muted mb-2">{t.instruments.anatomy} · FIG. {String(idx + 1).padStart(2, "0")}</p>
-                          {isOpen && <AnatomyDraw slug={inst.slug} labels={t.instrumentText[inst.slug].parts} title={x.name} />}
-                        </div>
+                        {isKnown(inst.slug) && (
+                          <div className="rounded-[var(--radius-lg)] bg-beige p-4 md:p-8">
+                            <p className="mono-label text-muted mb-2">{t.instruments.anatomy} · FIG. {String(idx + 1).padStart(2, "0")}</p>
+                            {isOpen && <AnatomyDraw slug={inst.slug} labels={instText(t, lang, inst).parts} title={x.name} />}
+                          </div>
+                        )}
                         <div className="flex flex-col justify-center">
                           {INSTRUMENT_PHOTO[inst.slug] && (
                             <div className="relative mb-8 h-[240px] md:h-[280px] py-4 flex items-center justify-start">

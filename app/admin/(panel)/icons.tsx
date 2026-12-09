@@ -13,6 +13,17 @@ export const Icon = {
   more: <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>,
   menu: <svg width="22" height="22" viewBox="0 0 24 24" {...P}><path d="M4 8h16M4 16h16" /></svg>,
   close: <svg width="22" height="22" viewBox="0 0 24 24" {...P}><path d="M6 6l12 12M18 6L6 18" /></svg>,
+  phone: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>,
+  chat: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1L4 20z" /></svg>,
+  trash: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>,
+  edit: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13 7l4 4" /></svg>,
+  eye: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>,
+  eyeOff: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.3 6.3C3.6 8.1 2 12 2 12s3.5 7 10 7c1.7 0 3.2-.5 4.5-1.2" /></svg>,
+  check: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M4 12l5 5L20 6" /></svg>,
+  dot: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><circle cx="12" cy="12" r="4" /></svg>,
+  move: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M7 7h12M15 3l4 4-4 4M17 17H5M9 13l-4 4 4 4" /></svg>,
+  note: <svg width="16" height="16" viewBox="0 0 24 24" {...P}><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3" /></svg>,
+  chevron: <svg width="14" height="14" viewBox="0 0 24 24" {...P}><path d="M6 9l6 6 6-6" /></svg>,
   empty: <svg width="20" height="20" viewBox="0 0 24 24" {...P}><circle cx="12" cy="12" r="9" /><path d="M8 12h8" /></svg>,
 };
 

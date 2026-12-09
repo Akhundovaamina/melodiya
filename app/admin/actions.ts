@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/admin";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase/config";
 import type { Res } from "./result";
+import { slugify } from "@/lib/slug";
 
 /* ---------- köməkçilər ---------- */
 const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
@@ -133,18 +134,80 @@ export async function deleteRegistration(f: FormData): Promise<Res> {
 /* ---------- Məzmun: alətlər ---------- */
 export async function saveInstrument(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
-  const name = str(f, "name", 100), color = str(f, "color", 7), sort = num(f, "sort");
+  const id = str(f, "id");
+  const name = str(f, "name", 100), color = str(f, "color", 7).toUpperCase(), sort = num(f, "sort");
   const e: Record<string, string> = {};
   if (!name) e.name = "Alətin adını yaz."; else if (name.length > 60) e.name = "Ad 60 simvoldan uzun ola bilməz.";
   if (str(f, "short", 200).length > 80) e.short = "80 simvoldan uzun ola bilməz.";
   if (str(f, "for_who", 800).length > 400) e.for_who = "400 simvoldan uzun ola bilməz.";
-  if (!/^#[0-9A-Fa-f]{6}$/.test(color)) e.color = "Rəngi seç.";
+  if (!/^#[0-9A-F]{6}$/.test(color)) e.color = "HEX formatında yaz: #EEECE8";
   if (sort === null || Number.isNaN(sort)) e.sort = "Sıra rəqəm olmalıdır.";
   if (Object.keys(e).length) return bad(e);
-  const { error } = await sb.from("instruments").update({ name, short: str(f, "short", 80), for_who: str(f, "for_who", 400), color, sort: sort!, is_published: bool(f, "is_published") }).eq("id", str(f, "id"));
-  if (error) return dbFail(error);
+  const row = { name, short: str(f, "short", 80), for_who: str(f, "for_who", 400), color, sort: sort!, is_published: bool(f, "is_published") };
+  if (id) {
+    const { error } = await sb.from("instruments").update(row).eq("id", id);
+    if (error) return dbFail(error);
+  } else {
+    // ünvan (slug) addan: "Ud" → "ud"; təkrar olarsa → "ud-2"
+    const base = slugify(name);
+    const { data: same } = await sb.from("instruments").select("slug").like("slug", `${base}%`);
+    const taken = new Set((same ?? []).map((r) => r.slug));
+    let slug = base, n = 2;
+    while (taken.has(slug)) slug = `${base}-${n++}`;
+    const { error } = await sb.from("instruments").insert({ ...row, slug });
+    if (error) return dbFail(error);
+  }
   refresh("/admin/content");
-  return ok(`${name} yadda saxlandı`);
+  return ok(id ? `${name} yadda saxlandı` : `${name} əlavə olundu`);
+}
+export async function deleteInstrument(f: FormData): Promise<Res> {
+  const { sb } = await requireAdmin();
+  const id = str(f, "id");
+  const { data: inst } = await sb.from("instruments").select("slug,name").eq("id", id).single();
+  if (!inst) return { ok: false, error: "Alət tapılmadı." };
+  const { count } = await sb.from("teachers").select("id", { count: "exact", head: true }).eq("instrument_slug", inst.slug);
+  if (count) return { ok: false, error: `${inst.name} silinmədi: bu alətə bağlı ${count} müəllim var. Əvvəl müəllimi başqa alətə keçir və ya sil.` };
+  // Köhnə müraciətlərdə alətin adı instrument_name sütununda qalır — itmir
+  await sb.from("trial_requests").update({ instrument_name: inst.name }).eq("instrument_slug", inst.slug).is("instrument_name", null);
+  const { error } = await sb.from("instruments").delete().eq("id", id);
+  if (error) return dbFail(error);
+  refresh("/admin/content", "/admin/requests");
+  return ok(`${inst.name} silindi · köhnə müraciətlərdə adı qalır`);
+}
+
+/* ---------- Məzmun: yaş qrupları ---------- */
+export async function saveAgeGroup(f: FormData): Promise<Res> {
+  const { sb } = await requireAdmin();
+  const id = str(f, "id");
+  const min = num(f, "min_age"), max = num(f, "max_age"), sort = num(f, "sort");
+  const e: Record<string, string> = {};
+  if (min === null || Number.isNaN(min) || min < 3 || min > 110) e.min_age = "3–110 arasında.";
+  if (max !== null && (Number.isNaN(max) || max > 120)) e.max_age = "120-dən böyük ola bilməz.";
+  else if (max !== null && min !== null && max < min) e.max_age = "Ən azı “dan” yaşı qədər olmalıdır.";
+  if (sort === null || Number.isNaN(sort)) e.sort = "Rəqəm olmalıdır.";
+  if (Object.keys(e).length) return bad(e);
+  const label = max === null ? `${min}+` : `${min}–${max}`;
+  const row = { label, min_age: min!, max_age: max, sort: sort!, is_published: bool(f, "is_published") };
+  if (id) {
+    // kod (müraciətlərdə saxlanan dəyər) dəyişmir — köhnə müraciətlər öz qrupunda qalır
+    const { error } = await sb.from("age_groups").update(row).eq("id", id);
+    if (error) return dbFail(error);
+  } else {
+    const code = max === null ? `${min}+` : `${min}-${max}`;
+    const { data: dup } = await sb.from("age_groups").select("id").eq("code", code).maybeSingle();
+    if (dup) return bad({ min_age: `${label} qrupu artıq var.` }, `${label} qrupu artıq var.`);
+    const { error } = await sb.from("age_groups").insert({ ...row, code });
+    if (error) return dbFail(error);
+  }
+  refresh("/admin/content");
+  return ok(id ? `${label} yadda saxlandı` : `${label} əlavə olundu`);
+}
+export async function deleteAgeGroup(f: FormData): Promise<Res> {
+  const { sb } = await requireAdmin();
+  const { error } = await sb.from("age_groups").delete().eq("id", str(f, "id"));
+  if (error) return dbFail(error);
+  refresh("/admin/content", "/admin/requests");
+  return ok("Yaş qrupu silindi · köhnə müraciətlərdə qalır");
 }
 
 /* ---------- Məzmun: müəllimlər ---------- */
@@ -162,7 +225,8 @@ export async function saveTeacher(f: FormData): Promise<Res> {
   const file = f.get("photo") as File | null;
   const e: Record<string, string> = {};
   if (!name) e.name = "Ad Soyad yaz."; else if (name.length > 80) e.name = "80 simvoldan uzun ola bilməz.";
-  if (!["piano", "guitar", "tar", "kamancha", "violin", "nagara", "vocal"].includes(slug)) e.instrument_slug = "Aləti seç.";
+  if (!slug) e.instrument_slug = "Aləti seç.";
+  else { const { data: ex } = await sb.from("instruments").select("id").eq("slug", slug).maybeSingle(); if (!ex) e.instrument_slug = "Bu alət artıq yoxdur — başqasını seç."; }
   if (exp === null || Number.isNaN(exp) || exp < 0 || exp > 70) e.experience_years = "0–70 arasında rəqəm.";
   if (sort === null || Number.isNaN(sort)) e.sort = "Rəqəm olmalıdır.";
   if (str(f, "bio", 1600).length > 800) e.bio = "Bio 800 simvoldan uzun ola bilməz.";

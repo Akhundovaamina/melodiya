@@ -188,7 +188,8 @@ function layoutLabels(pts: Pt[]): number[] {
 export function InstrumentArt({
   slug, labels, className = "", draw = 1, title,
 }: { slug: InstrumentSlug; labels?: string[]; className?: string; draw?: number; title?: string }) {
-  const art = ART[slug];
+  const art = ART[slug as keyof typeof ART];
+  if (!art) return null; // admindən yeni əlavə olunmuş alətin sxemi yoxdur
   const withLabels = !!labels;
   const ys = layoutLabels(art.pts);
   const vb = withLabels ? "-170 0 740 500" : "0 0 400 500";

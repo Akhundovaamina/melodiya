@@ -4,7 +4,7 @@ import "server-only";
 import { supabasePublic } from "@/lib/supabase/server";
 import * as mock from "@/data/mock";
 import { withSlugs } from "@/lib/slug";
-import type {
+import type { AgeGroupItem,
   Instrument, Teacher, Concert, PastConcert, Review, PricingSettings, ContactInfo, InstrumentSlug, ConcertTrack,
 } from "@/types";
 
@@ -28,6 +28,21 @@ export async function getInstruments(): Promise<Instrument[]> {
     if (error) throw error;
     return (data ?? []).map((r) => ({ id: r.id, slug: r.slug as InstrumentSlug, name: r.name, short: r.short, for_who: r.for_who, color: r.color, sort: r.sort, is_published: r.is_published }));
   }, () => mock.instruments, "instruments");
+}
+
+export const DEFAULT_AGE_GROUPS: AgeGroupItem[] = [
+  { code: "7-12", label: "7–12", min_age: 7, max_age: 12, sort: 1 },
+  { code: "13-17", label: "13–17", min_age: 13, max_age: 17, sort: 2 },
+  { code: "18-59", label: "18–59", min_age: 18, max_age: 59, sort: 3 },
+  { code: "60+", label: "60+", min_age: 60, max_age: null, sort: 4 },
+];
+/** Yaş qrupları — admindəki "Məzmun → Yaş qrupları" siyahısından */
+export async function getAgeGroups(): Promise<AgeGroupItem[]> {
+  return safe(async () => {
+    const { data, error } = await supabasePublic().from("age_groups").select("code,label,min_age,max_age,sort").eq("is_published", true).order("sort");
+    if (error) throw error;
+    return (data ?? []) as AgeGroupItem[];
+  }, () => DEFAULT_AGE_GROUPS, "age groups");
 }
 
 export async function getTeachers(): Promise<Teacher[]> {

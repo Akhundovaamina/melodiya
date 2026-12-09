@@ -4,12 +4,11 @@ import { useSite } from "@/components/SiteProvider";
 import { SectionHeading, Sparkle } from "@/components/ui";
 import { submitTrialRequest } from "@/lib/submit";
 import { isPhone } from "./Concert";
-import type { AgeGroup, Instrument, InstrumentSlug, TrialFormat } from "@/types";
+import type { AgeGroup, AgeGroupItem, Instrument, InstrumentSlug, TrialFormat } from "@/types";
+import { instText } from "@/lib/inst";
 
-const AGE_GROUPS: AgeGroup[] = ["7-12", "13-17", "18-59", "60+"];
-const ageLabel = (a: AgeGroup) => a.replace("-", "–");
 
-export function TrialForm({ instruments }: { instruments: Instrument[] }) {
+export function TrialForm({ instruments, ageGroups }: { instruments: Instrument[]; ageGroups: AgeGroupItem[] }) {
   const { t, lang, prefill } = useSite();
   const [forWhom, setForWhom] = useState<"self" | "child">("self");
   const [f, setF] = useState({ name: "", phone: "", childName: "", childAge: "", ageGroup: "" as AgeGroup | "", instrument: "" as InstrumentSlug | "" | "unsure", time: "", format: "individual" as TrialFormat, perWeek: 2, consent: false });
@@ -37,7 +36,7 @@ export function TrialForm({ instruments }: { instruments: Instrument[] }) {
 
   function onChildAge(v: string) {
     const n = parseInt(v, 10);
-    setF((s) => ({ ...s, childAge: v, ageGroup: !isNaN(n) ? (n <= 12 ? "7-12" : n <= 17 ? "13-17" : s.ageGroup) : s.ageGroup }));
+    setF((s) => ({ ...s, childAge: v, ageGroup: !isNaN(n) ? (ageGroups.find((g) => n >= g.min_age && n <= (g.max_age ?? 200))?.code ?? s.ageGroup) : s.ageGroup }));
     setErr((e) => ({ ...e, childAge: "" }));
   }
 
@@ -75,7 +74,7 @@ export function TrialForm({ instruments }: { instruments: Instrument[] }) {
   }
 
   const E = ({ k }: { k: string }) => (err[k] ? <p className="mt-1.5 text-[15px] text-ink/85" id={`tf-${k}-err`}><span className="text-num" aria-hidden>↳ </span>{err[k]}</p> : null);
-  const instOpts = instruments.map((i) => ({ v: i.slug, l: lang === "az" ? i.name : t.instrumentText[i.slug].name }));
+  const instOpts = instruments.map((i) => ({ v: i.slug, l: instText(t, lang, i).name }));
 
   return (
     <section id="form" className="theme-dark relative bg-cream py-28 md:py-40 overflow-hidden scroll-mt-20" aria-labelledby="form-title">
@@ -127,8 +126,8 @@ export function TrialForm({ instruments }: { instruments: Instrument[] }) {
               <fieldset>
                 <legend className="text-[15px] text-ink/70 mb-2">{t.form.ageGroup}</legend>
                 <div className="flex flex-wrap gap-2" id="tf-ageGroup" tabIndex={-1}>
-                  {AGE_GROUPS.filter((a) => (forWhom === "child" ? a === "7-12" || a === "13-17" : true)).map((a) => (
-                    <button key={a} type="button" aria-pressed={f.ageGroup === a} onClick={() => set("ageGroup", a)} className="chip font-mono">{ageLabel(a)}</button>
+                  {ageGroups.filter((g) => (forWhom === "child" ? g.min_age < 18 : true)).map(({ code: a, label }) => (
+                    <button key={a} type="button" aria-pressed={f.ageGroup === a} onClick={() => set("ageGroup", a)} className="chip font-mono">{label}</button>
                   ))}
                 </div>
                 <E k="ageGroup" />

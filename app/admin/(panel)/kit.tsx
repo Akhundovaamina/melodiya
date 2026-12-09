@@ -52,7 +52,14 @@ export function fmtBaku(iso: string, o: { year?: boolean; time?: boolean } = {})
   return o.time === false ? date : `${date}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 }
 
-export const instDot = (slug: string | null) => ({
-  background: slug ? `var(--inst-${slug})` : "var(--stone)",
-  boxShadow: slug === "piano" || !slug ? "inset 0 0 0 1px var(--inst-piano-edge)" : undefined,
+/** Rəng açıqdırsa (məs. piano #EEECE8) — görünsün deyə #B8B5AE kənar */
+export function isLight(hex: string | null | undefined) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? "");
+  if (!m) return true;
+  const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.78;
+}
+export const instDot = (color: string | null | undefined) => ({
+  background: color || "transparent",
+  boxShadow: isLight(color) ? "inset 0 0 0 1px var(--inst-piano-edge)" : undefined,
 });

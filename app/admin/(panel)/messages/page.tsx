@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { requireAdmin, INST_NAMES } from "@/lib/admin";
+import { requireAdmin, getCatalog } from "@/lib/admin";
 import { setMessageRead, deleteMessage } from "../../actions";
-import { RowMenu } from "../ui";
+import { RowMenu, MenuDivider } from "../ui";
+import { Icon } from "../icons";
 import { ActionButton, ConfirmDelete } from "../form";
 import { PageHead, EmptyState, instDot } from "../kit";
 
@@ -9,6 +10,7 @@ const tel = (p: string) => `tel:${p.replace(/[^\d+]/g, "")}`;
 
 export default async function Messages({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const { sb } = await requireAdmin();
+  const cat = await getCatalog(sb);
   const f = (await searchParams).f === "unread" ? "unread" : "all";
   let q = sb.from("teacher_messages").select("*, teachers(name, instrument_slug)").order("created_at", { ascending: false });
   if (f === "unread") q = q.eq("is_read", false);
@@ -32,14 +34,17 @@ export default async function Messages({ searchParams }: { searchParams: Promise
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 flex-wrap">{m.is_read ? <span className="a-badge a-badge-line">Oxunub</span> : <span className="a-badge a-badge-ember">Yeni</span>}<b>{m.name}</b> <a href={tel(String(m.phone))} className="a-mono hover:text-[var(--ember-700)]">{m.phone}</a></p>
-                  <p className="text-[14px] text-[var(--slate)] mt-1 flex items-center gap-2 flex-wrap">{t ? <><span className="a-dot" style={instDot(t.instrument_slug)} />{t.name} · {INST_NAMES[t.instrument_slug]}</> : "Müəllim silinib"} <span className="a-mono text-[12px]">· {new Date(m.created_at).toLocaleString("az-AZ", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></p>
+                  <p className="text-[14px] text-[var(--slate)] mt-1 flex items-center gap-2 flex-wrap">{t ? <><span className="a-dot" style={instDot(cat.instColor(t.instrument_slug))} />{t.name} · {cat.instName(t.instrument_slug)}</> : "Müəllim silinib"} <span className="a-mono text-[12px]">· {new Date(m.created_at).toLocaleString("az-AZ", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></p>
                 </div>
                 <div className="flex items-center gap-2">
                   {!m.is_read && <ActionButton action={setMessageRead} fields={{ id: m.id, to: "1" }} className="a-btn-2 a-btn-sm">Oxundu</ActionButton>}
                   <RowMenu>
-                    {m.is_read && <ActionButton action={setMessageRead} fields={{ id: m.id, to: "0" }}>Oxunmamış et</ActionButton>}
-                    <a href={tel(String(m.phone))} className="a-menu-item">Zəng et</a>
-                    <div className="border-t border-[var(--line-light)] mt-1 pt-1"><ConfirmDelete asMenuItem action={deleteMessage} id={m.id} title="Mesaj silinsin?" text={`${m.name} — bu əməliyyatı geri qaytarmaq olmur.`} /></div>
+                    {m.is_read
+                      ? <ActionButton action={setMessageRead} icon={Icon.dot} fields={{ id: m.id, to: "0" }}>Oxunmamış et</ActionButton>
+                      : <ActionButton action={setMessageRead} icon={Icon.check} fields={{ id: m.id, to: "1" }}>Oxunmuş et</ActionButton>}
+                    <a href={tel(String(m.phone))} role="menuitem" className="a-menu-item">{Icon.phone}Zəng et</a>
+                    <MenuDivider />
+        <ConfirmDelete asMenuItem icon={Icon.trash} action={deleteMessage} id={m.id} title="Mesaj silinsin?" text={`${m.name} — bu əməliyyatı geri qaytarmaq olmur.`} />
                   </RowMenu>
                 </div>
               </div>

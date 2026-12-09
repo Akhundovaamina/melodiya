@@ -4,6 +4,7 @@ import { useSite } from "@/components/SiteProvider";
 import { Sparkle } from "@/components/ui";
 import { playNote, PENTA } from "@/lib/sound";
 import type { Instrument } from "@/types";
+import { instText } from "@/lib/inst";
 
 /* ---------------- Vinil ---------------- */
 function grooves() {
@@ -256,7 +257,7 @@ export function Hero({ instruments }: { instruments: Instrument[] }) {
   useEffect(() => { const id = requestAnimationFrame(() => setMounted(true)); return () => cancelAnimationFrame(id); }, []);
 
   const inst = chosen ? instruments.find((i) => i.slug === chosen) : null;
-  const name = inst ? (lang === "az" ? inst.name : t.instrumentText[inst.slug].name) : "";
+  const name = inst ? instText(t, lang, inst).name : "";
   const label = inst ? name : "Melodiya";
   const sub = inst ? `№ ${String(inst.sort).padStart(2, "0")} — ${name.toLocaleUpperCase(lang)}` : "BAKU · EST. 2026 · 33⅓";
 

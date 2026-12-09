@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSite } from "@/components/SiteProvider";
 import { SectionHeading, Barcode, Reveal, useInView } from "@/components/ui";
 import type { Instrument, InstrumentSlug, PricingSettings, TrialFormat } from "@/types";
+import { instText } from "@/lib/inst";
 
 export function calcPrice(p: PricingSettings, format: TrialFormat, perWeek: number) {
   const k = perWeek / p.base_lessons_per_week;
@@ -61,7 +62,7 @@ export function Prices({ pricing, instruments }: { pricing: PricingSettings; ins
                   <legend className="text-[16px] text-ink/70 mb-3">{t.prices.instrument}</legend>
                   <div className="flex flex-wrap gap-2">
                     {instruments.map((i) => (
-                      <button key={i.slug} type="button" aria-pressed={inst === i.slug} onClick={() => setInst(i.slug)} className="chip">{lang === "az" ? i.name : t.instrumentText[i.slug].name}</button>
+                      <button key={i.slug} type="button" aria-pressed={inst === i.slug} onClick={() => setInst(i.slug)} className="chip">{instText(t, lang, i).name}</button>
                     ))}
                   </div>
                 </fieldset>

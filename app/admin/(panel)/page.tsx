@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireAdmin, INST_NAMES, STATUS } from "@/lib/admin";
+import { requireAdmin, getCatalog, STATUS } from "@/lib/admin";
 import { PageHead, Progress, Empty, EmptyState, instDot, fmtBaku } from "./kit";
 
 const DAY = 864e5;
@@ -12,12 +12,13 @@ const STATUS_BADGE: Record<string, string> = { new: "a-badge a-badge-ember", cal
 
 export default async function Dashboard() {
   const { sb } = await requireAdmin();
+  const cat = await getCatalog(sb);
   const res = await Promise.all([
     sb.from("trial_requests").select("id", { count: "exact", head: true }).gte("created_at", bakuStart("day")),
     sb.from("trial_requests").select("id", { count: "exact", head: true }).gte("created_at", bakuStart("month")),
     sb.from("teacher_messages").select("id", { count: "exact", head: true }).eq("is_read", false),
     sb.from("concerts").select("id,title,seat_limit,starts_at,venue,is_published").gt("starts_at", new Date().toISOString()).order("starts_at").limit(1),
-    sb.from("trial_requests").select("id,name,phone,for_whom,child_name,instrument_slug,status,created_at").order("created_at", { ascending: false }).limit(5),
+    sb.from("trial_requests").select("id,name,phone,for_whom,child_name,instrument_slug,instrument_name,status,created_at").order("created_at", { ascending: false }).limit(5),
   ]);
   const failed = res.find((r) => r.error);
   if (failed) throw new Error("dashboard: " + failed.error!.message);
@@ -62,8 +63,8 @@ export default async function Dashboard() {
             <ul>
               {latest.map((r) => (
                 <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.3fr)_1fr_auto] items-center gap-3 px-6 py-3 border-t border-[var(--line-light)]">
-                  <span className="flex items-center gap-3 min-w-0"><span className="a-dot" style={instDot(r.instrument_slug)} /><span className="truncate font-medium">{r.for_whom === "child" && r.child_name ? <>{r.child_name} <span className="text-[13px] font-normal text-[var(--slate)]">· valideyn {r.name}</span></> : r.name}</span></span>
-                  <span className="hidden sm:block a-mono text-[var(--slate)]">{r.instrument_slug ? INST_NAMES[r.instrument_slug] : "Bilmir"}</span>
+                  <span className="flex items-center gap-3 min-w-0"><span className="a-dot" style={instDot(cat.instColor(r.instrument_slug))} /><span className="truncate font-medium">{r.for_whom === "child" && r.child_name ? <>{r.child_name} <span className="text-[13px] font-normal text-[var(--slate)]">· valideyn {r.name}</span></> : r.name}</span></span>
+                  <span className="hidden sm:block a-mono text-[var(--slate)]">{cat.instName(r.instrument_slug, r.instrument_name)}</span>
                   <span className="flex items-center gap-3 justify-end">
                     <span className={STATUS_BADGE[r.status]}>{STATUS.find((s) => s.v === r.status)?.l}</span>
                     <span className="hidden sm:inline a-mono text-[13px] text-[var(--slate)]">{fmt(r.created_at, { day: "2-digit", month: "2-digit" })}</span>

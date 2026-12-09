@@ -1,5 +1,10 @@
 // Bu tiplər gələcək Supabase cədvəllərinə uyğundur.
-export type InstrumentSlug = "piano" | "guitar" | "tar" | "kamancha" | "violin" | "nagara" | "vocal";
+/** Rəsmi, səsi və tərcüməsi hazır olan alətlər */
+export type KnownSlug = "piano" | "guitar" | "tar" | "kamancha" | "violin" | "nagara" | "vocal";
+/** Admindən yeni alət də əlavə oluna bilər */
+export type InstrumentSlug = KnownSlug | (string & {});
+export const KNOWN_SLUGS: KnownSlug[] = ["piano", "guitar", "tar", "kamancha", "violin", "nagara", "vocal"];
+export const isKnown = (s: string): s is KnownSlug => (KNOWN_SLUGS as string[]).includes(s);
 
 export interface Instrument {
   id: string;
@@ -80,7 +85,8 @@ export interface ContactInfo {
 }
 
 export type TrialFormat = "individual" | "group" | "duet";
-export type AgeGroup = "7-12" | "13-17" | "18-59" | "60+";
+export type AgeGroup = string; // age_groups.code — admindən idarə olunur
+export interface AgeGroupItem { code: string; label: string; min_age: number; max_age: number | null; sort: number }
 
 export interface TrialRequestInput {
   for_whom: "self" | "child";
