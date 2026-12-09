@@ -217,7 +217,7 @@ function useStaff(hostRef: React.RefObject<HTMLElement | null>, canvasRef: React
 
 /* ---------------- Text on path ---------------- */
 function PathText({ text }: { text: string }) {
-  const { reducedMotion } = useSite();
+  const { reducedMotion, lang } = useSite();
   const tp = useRef<SVGTextPathElement>(null);
   const unit = `${text} ✦ `;
   const full = unit.repeat(8);
@@ -240,7 +240,7 @@ function PathText({ text }: { text: string }) {
     <svg className="absolute inset-x-0 top-[13%] md:top-[9%] w-full h-[46%] pointer-events-none" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <path id="heroWave" d="M-40,330 C220,120 420,90 640,210 S1080,380 1480,70" fill="none" stroke="var(--ash)" strokeOpacity=".35" strokeWidth="1" vectorEffect="non-scaling-stroke" />
       <text className="font-mono" fontSize="15" letterSpacing="4" fill="var(--c-ink)" fillOpacity=".5">
-        <textPath ref={tp} href="#heroWave">{full.toUpperCase()}</textPath>
+        <textPath ref={tp} href="#heroWave">{full.toLocaleUpperCase(lang)}</textPath>
       </text>
     </svg>
   );
@@ -258,7 +258,7 @@ export function Hero({ instruments }: { instruments: Instrument[] }) {
   const inst = chosen ? instruments.find((i) => i.slug === chosen) : null;
   const name = inst ? (lang === "az" ? inst.name : t.instrumentText[inst.slug].name) : "";
   const label = inst ? name : "Melodiya";
-  const sub = inst ? `№ ${String(inst.sort).padStart(2, "0")} — ${name.toUpperCase()}` : "BAKU · EST. 2026 · 33⅓";
+  const sub = inst ? `№ ${String(inst.sort).padStart(2, "0")} — ${name.toLocaleUpperCase(lang)}` : "BAKU · EST. 2026 · 33⅓";
 
   return (
     <section id="top" ref={host} className="theme-dark relative min-h-[100svh] overflow-hidden bg-cream" aria-labelledby="hero-title">

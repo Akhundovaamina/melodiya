@@ -33,7 +33,9 @@ export interface ConcertTrack {
 
 export interface Concert {
   id: string;
+  slug: string;
   title: string;
+  caption: string;
   starts_at: string;   // ISO
   venue: string;
   seat_limit: number;
@@ -46,6 +48,7 @@ export interface Concert {
 
 export interface PastConcert {
   id: string;
+  slug: string;
   title: string;
   date: string;
   caption: string;

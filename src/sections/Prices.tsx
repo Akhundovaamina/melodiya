@@ -110,7 +110,7 @@ type Card = { key: string; title: string; price: number; unit: string; note: str
 
 /** Danışan bilet-kart: mouse ilə əyilir, işıq kursoru izləyir, qiymət sayılır, ştrix-kod skan olunur */
 function PriceCard({ c, i, featured, cta, week, onPick }: { c: Card; i: number; featured: boolean; cta: string; week: string; onPick: () => void }) {
-  const { reducedMotion } = useSite();
+  const { reducedMotion, t } = useSite();
   const { ref, inView } = useInView<HTMLButtonElement>(0.1);
   // Qiymət həmişə düzgün dəyərlə başlayır (admin-dən gələn). Sayma yalnız əlavə effektdir:
   // kart görünməsə və ya animasiya kəsilsə belə, rəqəm heç vaxt 0-da qalmır.
@@ -169,7 +169,7 @@ function PriceCard({ c, i, featured, cta, week, onPick }: { c: Card; i: number; 
 
         <span className="relative p-7 md:p-8 flex-1 block">
           <span className="flex items-center justify-between">
-            <span className="font-mono text-[13px] text-num">{String(i + 1).padStart(2, "0")} · TICKET</span>
+            <span className="font-mono text-[13px] text-num">{String(i + 1).padStart(2, "0")} · {t.prices.ticketLabel}</span>
             {c.badge ? <span className="font-mono text-[14px] font-bold rounded-full bg-accent text-graphite px-3 py-1">{c.badge}</span> : <span className="mono-label text-muted">{week}</span>}
           </span>
           <span className="mt-8 block font-display text-[38px] leading-none">{c.title}</span>

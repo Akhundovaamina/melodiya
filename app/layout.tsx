@@ -25,7 +25,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Melodiya — İlk not səndən",
-  description: "Bakıda musiqi məktəbi. 7 yaşdan yuxarı hər kəs üçün piano, gitara, tar, kamança, skripka, nağara və vokal. Pulsuz sınaq dərsi.",
+  description: "Bakıda musiqi məktəbi. 7 yaşdan (gitara, tar və kamança üçün 9 yaşdan) hər kəs üçün piano, gitara, tar, kamança, skripka, nağara və vokal. Pulsuz sınaq dərsi.",
   icons: { icon: "/favicon.svg" },
 };
 

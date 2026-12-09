@@ -204,7 +204,7 @@ export function InstrumentArt({
             <circle cx={p.x} cy={p.y} r="3.5" fill="var(--ember-500)" />
             <circle cx={p.x} cy={p.y} r="8" fill="none" stroke="var(--ember-300)" strokeWidth="1.2" />
             <polyline points={`${p.x},${p.y} ${L ? lx + 20 : lx - 20},${ty} ${lx},${ty}`} fill="none" stroke="var(--stone)" strokeWidth="1" />
-            <text x={L ? lx - 8 : lx + 8} y={ty + 5} textAnchor={L ? "end" : "start"} className="font-mono" fontSize="15" fill="var(--c-ink)" letterSpacing=".04em">
+            <text x={L ? lx - 8 : lx + 8} y={ty + 5} textAnchor={L ? "end" : "start"} className="font-mono" fontSize="21" fill="var(--c-ink)" letterSpacing=".02em">
               {labels?.[i] ?? ""}
             </text>
           </g>

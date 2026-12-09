@@ -79,7 +79,7 @@ export function LangSwitch({ up = false }: { dark?: boolean; up?: boolean }) {
   );
 }
 
-export function Header() {
+export function Header({ home = true }: { home?: boolean }) {
   const { t, goToForm } = useSite();
   const [scrolled, setScrolled] = useState(false);
   const [dark, setDark] = useState(false);
@@ -104,12 +104,13 @@ export function Header() {
     document.body.style.overflow = open ? "hidden" : "";
   }, [open]);
 
+  const base = home ? "" : "/";
   const links = [
-    { href: "#instruments", label: t.nav.instruments },
-    { href: "#concert", label: t.nav.concerts },
-    { href: "#teachers", label: t.nav.teachers },
-    { href: "#prices", label: t.nav.prices },
-    { href: "#faq", label: t.nav.faq },
+    { href: `${base}#instruments`, label: t.nav.instruments },
+    { href: `${base}#concert`, label: t.nav.concerts },
+    { href: `${base}#teachers`, label: t.nav.teachers },
+    { href: `${base}#prices`, label: t.nav.prices },
+    { href: `${base}#faq`, label: t.nav.faq },
   ];
 
   return (
@@ -118,7 +119,7 @@ export function Header() {
       <header className={`${dark && !open ? "theme-dark" : "theme-light"} fixed top-0 inset-x-0 z-50 transition-all duration-700 ${scrolled ? "py-2.5" : "py-4"}`}>
         <div className={`mx-auto max-w-[1360px] px-3 md:px-5`}>
           <div className={`flex items-center gap-4 rounded-[24px] px-4 md:px-6 h-[64px] transition-all duration-700 ${scrolled ? "glass" : "border border-transparent"} text-ink`}>
-            <a href="#top" className="shrink-0" aria-label="Melodiya"><Logo size={30} /></a>
+            <a href={home ? "#top" : "/"} className="shrink-0" aria-label="Melodiya"><Logo size={30} /></a>
             <nav aria-label="Main" className="hidden lg:flex items-center gap-7 ml-8">
               {links.map((l) => (
                 <a key={l.href} href={l.href} className={`relative text-[16px] transition-colors text-ink/80 hover:text-ink after:absolute after:left-0 after:-bottom-1 after:h-px after:w-full after:bg-accent after:scale-x-0 after:origin-left hover:after:scale-x-100 after:transition-transform after:duration-500`}>

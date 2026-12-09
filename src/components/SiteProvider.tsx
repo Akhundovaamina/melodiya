@@ -79,10 +79,11 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const goToForm = useCallback((p: Omit<Prefill, "nonce">) => {
+    const el = document.getElementById("form");
+    // Alt səhifədən (məs. konsert səhifəsi) — ana səhifədəki formaya keç
+    if (!el) { window.location.href = "/#form"; return; }
     setPrefill({ ...p, nonce: Date.now() });
-    requestAnimationFrame(() => {
-      document.getElementById("form")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: "start" }));
   }, []);
 
   const value = useMemo<Ctx>(() => ({

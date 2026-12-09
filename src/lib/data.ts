@@ -3,6 +3,7 @@
 import "server-only";
 import { supabasePublic } from "@/lib/supabase/server";
 import * as mock from "@/data/mock";
+import { withSlugs } from "@/lib/slug";
 import type {
   Instrument, Teacher, Concert, PastConcert, Review, PricingSettings, ContactInfo, InstrumentSlug, ConcertTrack,
 } from "@/types";
@@ -37,28 +38,53 @@ export async function getTeachers(): Promise<Teacher[]> {
   }, () => mock.teachers, "teachers");
 }
 
+type ConcertRow = { id: string; title: string; starts_at: string; venue: string; seat_limit: number; caption: string | null; program: ConcertTrack[] | null; video_url: string | null; poster_url: string | null; is_published: boolean };
+
+/** Bütün dərc olunmuş konsertlər + səhifə ünvanı (slug). Gizli konsertləri RLS qaytarmır. */
+async function getPublishedConcerts() {
+  const { data, error } = await supabasePublic().from("concerts").select("*").eq("is_published", true).order("starts_at");
+  if (error) throw error;
+  return withSlugs((data ?? []) as ConcertRow[]);
+}
+
+async function toConcert(c: ConcertRow & { slug: string }): Promise<Concert> {
+  // Qalan yer: admin paneldəki ilə eyni mənbə — limit − qonaq siyahısındakı nəfər cəmi (gözləmə siyahısı daxil deyil)
+  const { data: taken, error } = await supabasePublic().rpc("concert_seats_taken", { p_concert: c.id });
+  if (error) throw error;
+  return {
+    id: c.id, slug: c.slug, title: c.title, caption: c.caption ?? "", starts_at: c.starts_at, venue: c.venue, seat_limit: c.seat_limit,
+    registered: Number(taken ?? 0), program: (c.program ?? []) as ConcertTrack[],
+    video_url: c.video_url || DEFAULT_VIDEO, poster_url: c.poster_url || DEFAULT_POSTER, is_published: c.is_published,
+  };
+}
+
 export async function getUpcomingConcert(): Promise<Concert | null> {
   return safe(async () => {
-    const sb = supabasePublic();
-    const { data, error } = await sb.from("concerts").select("*").eq("is_published", true).gt("starts_at", new Date().toISOString()).order("starts_at").limit(1);
-    if (error) throw error;
-    const c = data?.[0];
-    if (!c) return null;
-    const { data: taken, error: e2 } = await sb.rpc("concert_seats_taken", { p_concert: c.id });
-    if (e2) throw e2;
-    return {
-      id: c.id, title: c.title, starts_at: c.starts_at, venue: c.venue, seat_limit: c.seat_limit,
-      registered: Number(taken ?? 0), program: (c.program ?? []) as ConcertTrack[], video_url: c.video_url || DEFAULT_VIDEO, poster_url: c.poster_url || DEFAULT_POSTER, is_published: c.is_published,
-    };
+    const now = new Date().toISOString();
+    const c = (await getPublishedConcerts()).find((r) => r.starts_at > now);
+    return c ? toConcert(c) : null;
   }, () => mock.upcomingConcert, "concert");
 }
 
 export async function getPastConcerts(): Promise<PastConcert[]> {
   return safe(async () => {
-    const { data, error } = await supabasePublic().from("concerts").select("id,title,starts_at,caption,poster_url").eq("is_published", true).lt("starts_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(4);
-    if (error) throw error;
-    return (data ?? []).map((r) => ({ id: r.id, title: r.title, date: String(r.starts_at).slice(0, 10), caption: r.caption, image: r.poster_url }));
+    const now = new Date().toISOString();
+    return (await getPublishedConcerts()).filter((r) => r.starts_at < now).reverse().slice(0, 4)
+      .map((r) => ({ id: r.id, slug: r.slug, title: r.title, date: String(r.starts_at).slice(0, 10), caption: r.caption ?? "", image: r.poster_url }));
   }, () => mock.pastConcerts, "past concerts");
+}
+
+/** Konsert səhifəsi: tapılmasa və ya gizlidirsə null → 404 */
+export async function getConcertBySlug(slug: string): Promise<{ concert: Concert; past: boolean; poster: string | null } | null> {
+  return safe(async () => {
+    const c = (await getPublishedConcerts()).find((r) => r.slug === slug);
+    if (!c) return null;
+    return { concert: await toConcert(c), past: c.starts_at < new Date().toISOString(), poster: c.poster_url };
+  }, () => {
+    if (slug === mock.upcomingConcert.slug) return { concert: mock.upcomingConcert, past: false, poster: mock.upcomingConcert.poster_url };
+    const p = mock.pastConcerts.find((q) => q.slug === slug);
+    return p ? { concert: { ...mock.upcomingConcert, id: p.id, slug: p.slug, title: p.title, caption: p.caption, starts_at: `${p.date}T18:00:00+04:00` }, past: true, poster: p.image } : null;
+  }, "concert page");
 }
 
 export async function getReviews(): Promise<Review[]> {

@@ -28,7 +28,7 @@ export function Instruments({ instruments }: { instruments: Instrument[] }) {
     let raf = 0;
     const pos = { x: 0, y: 0 };
     const loop = () => {
-      const k = reducedMotion ? 1 : 0.12;
+      const k = reducedMotion ? 1 : 0.1;
       pos.x += (target.current.x - pos.x) * k;
       pos.y += (target.current.y - pos.y) * k;
       if (cardRef.current) cardRef.current.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0) translate(-50%, -50%)`;
@@ -40,7 +40,7 @@ export function Instruments({ instruments }: { instruments: Instrument[] }) {
 
   const onMove = (e: React.PointerEvent) => {
     const r = listRef.current!.getBoundingClientRect();
-    target.current = { x: e.clientX - r.left + 150, y: e.clientY - r.top };
+    target.current = { x: e.clientX - r.left + 140, y: e.clientY - r.top };
   };
 
   const enter = (slug: InstrumentSlug) => {
@@ -60,15 +60,12 @@ export function Instruments({ instruments }: { instruments: Instrument[] }) {
         <div ref={listRef} className="relative mt-16 md:mt-24" onPointerMove={fine ? onMove : undefined} onPointerLeave={() => setHovered(null)}>
           {/* Kursoru izləyən glass kart */}
           {fine && (
-            <div ref={cardRef} aria-hidden className="pointer-events-none absolute left-0 top-0 z-20 w-[260px] h-[320px]" style={{ transition: "opacity .5s var(--ease-soft)", opacity: hovered && !open ? 1 : 0 }}>
+            <div ref={cardRef} aria-hidden className="pointer-events-none absolute left-0 top-0 z-20 w-[240px] h-[290px] max-w-[240px]" style={{ transition: "opacity .5s var(--ease-soft)", opacity: hovered && !open ? 1 : 0 }}>
               <div className="w-full h-full flex items-center justify-center relative" style={{ transform: hovered && !open ? "scale(1) rotate(-4deg)" : "scale(.85) rotate(0deg)", transition: "transform .8s var(--ease-soft)" }}>
                 {hovered && (INSTRUMENT_PHOTO[hovered]
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={INSTRUMENT_PHOTO[hovered]} alt="" className="w-full h-full object-contain" style={{ filter: "drop-shadow(0 0 1px rgb(var(--rgb-graphite) / .45)) drop-shadow(0 22px 26px rgb(var(--rgb-graphite) / .35))" }} />
                   : <InstrumentArt slug={hovered} className="w-full h-full" />)}
-                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[62px] h-[62px] rounded-full bg-accent flex items-center justify-center shadow-[0_0_0_10px_rgb(var(--rgb-ember-300)/.3)]">
-                  <span className="font-mono text-[13px] font-bold tracking-[.12em] text-graphite">{t.instruments.view}</span>
-                </span>
               </div>
             </div>
           )}
@@ -106,7 +103,7 @@ export function Instruments({ instruments }: { instruments: Instrument[] }) {
                   </button>
                   <div id={`inst-${inst.slug}`} className="acc" data-open={isOpen} role="region" aria-label={x.name}>
                     <div>
-                      <div className="grid lg:grid-cols-[1.25fr_1fr] gap-8 lg:gap-14 pb-12 pt-2 md:pl-[90px]">
+                      <div className="grid lg:grid-cols-[1fr_1fr] gap-8 lg:gap-14 pb-12 pt-2 md:pl-[90px] items-center">
                         <div className="rounded-[var(--radius-lg)] bg-beige p-4 md:p-8">
                           <p className="mono-label text-muted mb-2">{t.instruments.anatomy} · FIG. {String(idx + 1).padStart(2, "0")}</p>
                           {isOpen && <AnatomyDraw slug={inst.slug} labels={t.instrumentText[inst.slug].parts} title={x.name} />}
@@ -155,5 +152,5 @@ function AnatomyDraw({ slug, labels, title }: { slug: InstrumentSlug; labels: st
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [slug]);
-  return <InstrumentArt slug={slug} labels={labels} draw={d} title={title} className="w-full h-auto max-h-[520px]" />;
+  return <InstrumentArt slug={slug} labels={labels} draw={d} title={title} className="block w-[75%] mx-auto h-auto max-h-[390px]" />;
 }

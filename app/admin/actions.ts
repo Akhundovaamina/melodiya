@@ -21,7 +21,7 @@ const dbFail = (e: { message?: string; code?: string } | null): Res => {
 const digits = (s: string) => s.replace(/\D/g, "");
 const validPhone = (s: string) => /^[+\d\s()-]+$/.test(s) && digits(s).length >= 9 && digits(s).length <= 15;
 const validUrl = (s: string) => /^https:\/\/[^\s]+$/i.test(s);
-function refresh(...paths: string[]) { revalidatePath("/"); paths.forEach((p) => revalidatePath(p)); }
+function refresh(...paths: string[]) { revalidatePath("/"); revalidatePath("/konsertler/[slug]", "page"); paths.forEach((p) => revalidatePath(p)); }
 
 /* ---------- Müraciətlər ---------- */
 export async function setRequestStatus(f: FormData): Promise<Res> {

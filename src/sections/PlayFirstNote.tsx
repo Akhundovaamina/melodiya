@@ -1,19 +1,11 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSite } from "@/components/SiteProvider";
-import { InstrumentArt } from "@/components/InstrumentArt";
 import { playNote } from "@/lib/sound";
-import { STAGE_ART } from "@/lib/media";
 import type { Instrument, InstrumentSlug } from "@/types";
 
 const PLAYABLE: InstrumentSlug[] = ["piano", "guitar", "tar", "kamancha"];
 const PENTA_STEPS = [0, 2, 4, 7, 9, 12];
-
-const STRINGS: Record<string, { freqs: number[]; pairs?: boolean; width: number[] }> = {
-  guitar: { freqs: [82.41, 110, 146.83, 196, 246.94, 329.63], width: [2.6, 2.2, 1.9, 1.5, 1.2, 1] },
-  tar: { freqs: [130.81, 196, 261.63], pairs: true, width: [1.4, 1.2, 1] },
-  kamancha: { freqs: [220, 293.66, 329.63, 440], width: [2, 1.7, 1.4, 1.1] },
-};
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -150,28 +142,17 @@ export function PlayFirstNote({ instruments }: { instruments: Instrument[] }) {
           <div className="relative">
             <div className="relative rounded-[var(--radius-lg)] bg-graphite overflow-hidden border border-ink/[.08]" style={{ boxShadow: "0 40px 80px -40px rgb(var(--rgb-graphite) / .9)" }}>
               <div className="flex items-center justify-between px-5 md:px-7 py-4 border-b border-ink/10">
-                <span className="mono-label text-ink/70">FIG. {String(sort).padStart(2, "0")} — {nameOf(inst).toUpperCase()}</span>
+                <span className="mono-label text-ink/70">FIG. {String(sort).padStart(2, "0")} — {nameOf(inst).toLocaleUpperCase(lang === "az" ? "az" : lang)}</span>
                 <span className="mono-label"><span className="text-num">{t.play.stages[stage].slice(0, 2)}</span><span className="text-ink/70">{t.play.stages[stage].slice(2)}</span></span>
               </div>
               <div className="relative h-[min(58vh,520px)] min-h-[380px]">
-                {/* Not xətləri yaranır */}
+                {/* Not xətləri yaranır — fon, 18% */}
                 <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden>
                   {[0, 1, 2, 3, 4].map((l) => (
-                    <path key={l} d={`M0,${150 + l * 22} C150,${130 + l * 22} 300,${175 + l * 22} 600,${145 + l * 22}`} fill="none" stroke="var(--ash)" strokeOpacity=".35" strokeWidth="1" vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - staffP} style={{ transition: "stroke-dashoffset .2s linear" }} />
+                    <path key={l} d={`M0,${150 + l * 22} C150,${130 + l * 22} 300,${175 + l * 22} 600,${145 + l * 22}`} fill="none" stroke="var(--ash)" strokeOpacity=".18" strokeWidth="1" vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - staffP} style={{ transition: "stroke-dashoffset .2s linear" }} />
                   ))}
                 </svg>
-                {/* Solğun alət */}
-                {STAGE_ART[inst] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={inst} src={STAGE_ART[inst]} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover pointer-events-none" style={{ opacity: 0.25 + drawP * 0.45, transform: `scale(${1.08 - drawP * 0.06})`, transition: "opacity .4s, transform .4s", animation: "fadein 1s var(--ease-soft)" }} />
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center opacity-[.14] pointer-events-none" aria-hidden>
-                    <InstrumentArt key={inst} slug={inst} draw={drawP} className="h-[92%] w-auto" />
-                  </div>
-                )}
-                {inst === "piano"
-                  ? <PianoKeys onNote={onNote} soundOn={sound} />
-                  : <StringPanel key={inst} slug={inst} tension={tension} onNote={onNote} soundOn={sound} />}
+                <Stage key={inst} slug={inst} reveal={drawP} tension={tension} onNote={onNote} soundOn={sound} alt={t.play.alt[inst]} />
                 {bursts.map((b) => (
                   <span key={b.id} className="pointer-events-none absolute font-display text-[34px] text-num" style={{ left: b.x, top: b.y, animation: "rise 1.4s var(--ease-soft) forwards", textShadow: "0 0 18px var(--ember-300)" }} aria-hidden>{b.glyph}</span>
                 ))}
@@ -184,147 +165,201 @@ export function PlayFirstNote({ instruments }: { instruments: Instrument[] }) {
   );
 }
 
-/* ---------- Simlər (şaquli — mobil scroll-a mane olmur) ---------- */
-function StringPanel({ slug, tension, onNote, soundOn }: { slug: InstrumentSlug; tension: number; onNote: (x: number, y: number) => void; soundOn: boolean }) {
-  const cfg = STRINGS[slug];
-  const box = useRef<HTMLDivElement>(null);
-  const paths = useRef<(SVGPathElement | null)[]>([]);
-  const vib = useRef(cfg.freqs.map(() => ({ amp: 0, ph: 0, at: 0.5 })));
-  const prev = useRef<{ x: number; y: number } | null>(null);
-  const down = useRef(false);
-  const tRef = useRef(tension);
-  tRef.current = tension;
-  const W = 600, H = 400;
-  const n = cfg.freqs.length;
-  const xs = useMemo(() => cfg.freqs.map((_, i) => W * (0.2 + (0.6 * i) / Math.max(1, n - 1))), [cfg, n]);
+/* ---------- Səhnə: alət + yalnız alətin üzərindəki simlər/klavişlər ----------
+   Bütün koordinatlar şəklin öz ölçüsündədir (1100×825). SVG "slice" + şəkil "object-cover"
+   eyni şəkildə kəsilir, ona görə simlər həmişə alətin qolunun üstündə qalır. */
+const VW = 1100, VH = 825;
 
-  useEffect(() => {
-    let raf = 0;
-    const loop = () => {
-      vib.current.forEach((v, i) => {
-        v.ph += 0.9;
-        v.amp *= 0.93;
-        const sag = (1 - tRef.current) * 34;
-        const off = v.amp * Math.sin(v.ph) + sag;
-        const x = xs[i];
-        const cy = 30 + v.at * (H - 60);
-        const d = `M${x},30 Q${x + off * 2},${cy} ${x},${H - 30}`;
-        paths.current[i * 2]?.setAttribute("d", d);
-        paths.current[i * 2 + 1]?.setAttribute("d", `M${x + 5},30 Q${x + 5 + off * 2},${cy} ${x + 5},${H - 30}`);
-      });
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [xs]);
+type StringCfg = { xs: number[]; y1: number; y2: number; freqs: number[]; pair?: number };
+const STAGE_STRINGS: Record<string, StringCfg> = {
+  tar: { xs: [544.5, 550, 555.5], y1: 205, y2: 652, freqs: [130.81, 196, 261.63], pair: 2.2 },
+  kamancha: { xs: [545, 548.4, 551.8, 555.2], y1: 232, y2: 566, freqs: [220, 293.66, 329.63, 440] },
+  guitar: { xs: [542.3, 545.4, 548.5, 551.5, 554.6, 557.7], y1: 155, y2: 618, freqs: [82.41, 110, 146.83, 196, 246.94, 329.63] },
+};
+const STAGE_IMG: Partial<Record<InstrumentSlug, string>> = { piano: "/stage/piano-v2.webp", tar: "/stage/tar-v2.webp", kamancha: "/stage/kamancha-v2.webp" };
 
-  const pluck = (i: number, yRel: number, vel: number, px: number, py: number) => {
-    const v = vib.current[i];
-    v.amp = 10 + vel * 12; v.ph = 0; v.at = clamp(yRel, 0.1, 0.9);
-    const fret = PENTA_STEPS[Math.min(PENTA_STEPS.length - 1, Math.floor((1 - yRel) * PENTA_STEPS.length))];
-    if (soundOn) playNote(slug, cfg.freqs[i] * Math.pow(2, fret / 12), 0.5 + vel * 0.5);
-    onNote(px, py);
-  };
-
+function Stage({ slug, reveal, tension, onNote, soundOn, alt }: { slug: InstrumentSlug; reveal: number; tension: number; onNote: (x: number, y: number) => void; soundOn: boolean; alt: string }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const img = STAGE_IMG[slug];
   const toLocal = (e: React.PointerEvent) => {
-    const r = box.current!.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, px: e.clientX - r.left, py: e.clientY - r.top };
+    const el = svg.current!;
+    const pt = el.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const v = pt.matrixTransform(el.getScreenCTM()!.inverse());
+    const r = el.getBoundingClientRect();
+    return { x: v.x, y: v.y, px: e.clientX - r.left, py: e.clientY - r.top };
   };
-
-  const onDown = (e: React.PointerEvent) => {
-    down.current = true;
-    const l = toLocal(e);
-    prev.current = l;
-    // klik — ən yaxın sim
-    let best = -1, bd = 22;
-    xs.forEach((x, i) => { const d = Math.abs(x - l.x); if (d < bd) { bd = d; best = i; } });
-    if (best >= 0) pluck(best, l.y / H, 0.6, l.px, l.py);
-  };
-  const onMove = (e: React.PointerEvent) => {
-    const l = toLocal(e);
-    const pr = prev.current;
-    if (pr && (down.current || e.pointerType !== "mouse")) {
-      xs.forEach((x, i) => {
-        if ((pr.x - x) * (l.x - x) < 0) {
-          const vel = clamp(Math.abs(l.x - pr.x) / 40);
-          pluck(i, l.y / H, vel, l.px, l.py);
-        }
-      });
-    }
-    prev.current = l;
-  };
-  const onUp = () => { down.current = false; prev.current = null; };
-
   return (
-    <div
-      ref={box}
-      className="absolute inset-0 cursor-grab active:cursor-grabbing select-none"
-      style={{ touchAction: "pan-y" }}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerCancel={onUp}
-      onPointerLeave={onUp}
-      role="application"
-      aria-label={slug}
-    >
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-full" aria-hidden>
-        <line x1={xs[0] - 30} x2={xs[n - 1] + 36} y1={30} y2={30} stroke="var(--ash)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-        <line x1={xs[0] - 30} x2={xs[n - 1] + 36} y1={H - 30} y2={H - 30} stroke="var(--ash)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-        {cfg.freqs.map((_, i) => (
-          <g key={i}>
-            <path ref={(el) => { paths.current[i * 2] = el; }} d={`M${xs[i]},30 L${xs[i]},${H - 30}`} fill="none" stroke="var(--c-ink)" strokeWidth={cfg.width[i]} vectorEffect="non-scaling-stroke" />
-            {cfg.pairs ? <path ref={(el) => { paths.current[i * 2 + 1] = el; }} d={`M${xs[i] + 5},30 L${xs[i] + 5},${H - 30}`} fill="none" stroke="var(--c-ink)" strokeWidth={cfg.width[i]} vectorEffect="non-scaling-stroke" /> : null}
-          </g>
-        ))}
+    <div className="absolute inset-0" style={{ opacity: 0.35 + reveal * 0.65, transition: "opacity .4s" }}>
+      {img && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={img} alt={alt} className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" style={{ animation: "fadein 1s var(--ease-soft)" }} draggable={false} />
+      )}
+      {/* Alətin arxasında yumşaq köz işıltısı (şəklin üstündə "screen" ilə — qaranlıq fonu işıqlandırır, xətləri örtmür) */}
+      <div aria-hidden className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(34% 44% at 50% 52%, rgb(var(--rgb-ember-700) / .25), transparent 72%)", mixBlendMode: "screen" }} />
+      <svg ref={svg} viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full" role={img ? undefined : "img"} aria-label={img ? undefined : alt}>
+        <defs>
+          <filter id="stage-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        </defs>
+        {slug === "guitar" && <GuitarArt />}
+        {slug === "piano"
+          ? <PianoKeys onNote={onNote} soundOn={soundOn} />
+          : <Strings cfg={STAGE_STRINGS[slug]} slug={slug} tension={tension} onNote={onNote} soundOn={soundOn} toLocal={toLocal} />}
       </svg>
     </div>
   );
 }
 
-/* ---------- Piano ---------- */
-const WHITE = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25];
+/** Gitara üçün raster yoxdur — eyni üslubda xətt rəsmi (köz rəngli kontur, sönük blueprint fon) */
+function GuitarArt() {
+  const L = { fill: "none", stroke: "var(--ember-500)", strokeOpacity: 0.72, strokeWidth: 1.1, vectorEffect: "non-scaling-stroke" as const, strokeLinejoin: "round" as const };
+  const B = { fill: "none", stroke: "var(--ash)", strokeOpacity: 0.18, strokeWidth: 1, vectorEffect: "non-scaling-stroke" as const };
+  const fr: number[] = [];
+  for (let i = 0; i < 13; i++) fr.push(108 + (252 - 108) * (1 - Math.pow(1 - i / 13, 1.35)));
+  return (
+    <g aria-hidden>
+      {/* blueprint: ölçü xətləri, 18% */}
+      <line x1="40" x2="1060" y1="70" y2="70" {...B} /><line x1="40" x2="1060" y1="760" y2="760" {...B} />
+      <line x1="400" x2="400" y1="440" y2="700" {...B} strokeDasharray="4 6" /><line x1="700" x2="700" y1="440" y2="700" {...B} strokeDasharray="4 6" />
+      <line x1="420" x2="680" y1="735" y2="735" {...B} /><line x1="740" x2="740" y1="120" y2="230" {...B} />
+      <line x1="550" x2="550" y1="40" y2="790" {...B} strokeDasharray="2 8" />
+      <g transform="translate(314 120) scale(1.18)" filter="url(#stage-glow)">
+        <path d="M184,20 L216,20 L212,96 L188,96 Z" {...L} />
+        {[34, 54, 74].map((y) => <g key={y}><circle cx="176" cy={y} r="4.5" {...L} /><circle cx="224" cy={y} r="4.5" {...L} /></g>)}
+        <rect x="190" y="96" width="20" height="160" {...L} />
+        {fr.map((y, i) => <line key={i} x1="190" x2="210" y1={y} y2={y} {...L} strokeWidth={0.8} strokeOpacity={0.7} />)}
+        <path d="M200,250 C250,250 262,280 255,310 C250,332 240,338 245,350 C292,370 294,472 200,482 C106,472 108,370 155,350 C160,338 150,332 145,310 C138,280 150,250 200,250Z" {...L} />
+        <path d="M200,258 C244,258 254,284 248,310 C244,330 234,338 238,352 C282,372 284,466 200,474 C116,466 118,372 162,352 C166,338 156,330 152,310 C146,284 156,258 200,258Z" {...L} strokeOpacity={0.45} strokeWidth={0.8} />
+        <circle cx="200" cy="330" r="26" {...L} /><circle cx="200" cy="330" r="31" {...L} strokeOpacity={0.5} strokeWidth={0.8} />
+        <rect x="176" y="418" width="48" height="10" rx="3" {...L} />
+      </g>
+    </g>
+  );
+}
+
+function Strings({ cfg, slug, tension, onNote, soundOn, toLocal }: {
+  cfg: StringCfg; slug: InstrumentSlug; tension: number; onNote: (x: number, y: number) => void; soundOn: boolean;
+  toLocal: (e: React.PointerEvent) => { x: number; y: number; px: number; py: number };
+}) {
+  const base = useRef<(SVGPathElement | null)[]>([]);
+  const glow = useRef<(SVGPathElement | null)[]>([]);
+  const vib = useRef(cfg.xs.map(() => ({ amp: 0, ph: 0, at: 0.5, lit: 0 })));
+  const prev = useRef<{ x: number; y: number } | null>(null);
+  const down = useRef(false);
+  const tRef = useRef(tension);
+  tRef.current = tension;
+  const pair = cfg.pair ?? 0;
+  const copies = pair ? [0, pair] : [0];
+  const span = cfg.y2 - cfg.y1;
+
+  useEffect(() => {
+    let raf = 0;
+    const loop = () => {
+      vib.current.forEach((v, i) => {
+        v.ph += 0.9; v.amp *= 0.93; v.lit *= 0.955;
+        const sag = (1 - tRef.current) * 4;
+        const off = v.amp * Math.sin(v.ph) + sag;
+        const cy = cfg.y1 + v.at * span;
+        (pair ? [0, pair] : [0]).forEach((dx, c) => {
+          const x = cfg.xs[i] + dx;
+          const d = `M${x},${cfg.y1} Q${x + off * 2},${cy} ${x},${cfg.y2}`;
+          base.current[i * 2 + c]?.setAttribute("d", d);
+          const g = glow.current[i * 2 + c];
+          if (g) { g.setAttribute("d", d); g.setAttribute("stroke-opacity", v.lit.toFixed(3)); }
+        });
+      });
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [cfg, span, pair]);
+
+  const pluck = (i: number, yRel: number, vel: number, px: number, py: number) => {
+    const v = vib.current[i];
+    v.amp = 2.5 + vel * 3.5; v.ph = 0; v.at = clamp(yRel, 0.1, 0.9); v.lit = 1;
+    const fret = PENTA_STEPS[Math.min(PENTA_STEPS.length - 1, Math.floor((1 - yRel) * PENTA_STEPS.length))];
+    if (soundOn) playNote(slug, cfg.freqs[i] * Math.pow(2, fret / 12), 0.5 + vel * 0.5);
+    onNote(px, py);
+  };
+  const onStrings = (y: number) => y >= cfg.y1 - 10 && y <= cfg.y2 + 10;
+
+  const onDown = (e: React.PointerEvent) => {
+    down.current = true;
+    const l = toLocal(e);
+    prev.current = l;
+    if (!onStrings(l.y)) return;
+    let best = -1, bd = 16;
+    cfg.xs.forEach((x, i) => { const d = Math.abs(x - l.x); if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) pluck(best, (l.y - cfg.y1) / span, 0.6, l.px, l.py);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const l = toLocal(e);
+    const pr = prev.current;
+    if (pr && (down.current || e.pointerType !== "mouse") && onStrings(l.y)) {
+      cfg.xs.forEach((x, i) => {
+        if ((pr.x - x) * (l.x - x) < 0) pluck(i, (l.y - cfg.y1) / span, clamp(Math.abs(l.x - pr.x) / 12), l.px, l.py);
+      });
+    }
+    prev.current = l;
+  };
+  const onUp = () => { down.current = false; prev.current = null; };
+  const x0 = cfg.xs[0] - 40, x1 = cfg.xs[cfg.xs.length - 1] + 40;
+
+  return (
+    <g>
+      {/* Toxunma sahəsi yalnız simlərin ətrafındadır — səhnənin qalanı mobil scroll-a mane olmur */}
+      <rect
+        x={x0} y={cfg.y1 - 20} width={x1 - x0} height={span + 40} fill="transparent"
+        className="cursor-grab active:cursor-grabbing" style={{ touchAction: "pan-y" }}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp}
+      />
+      <g pointerEvents="none">
+        {cfg.xs.map((x, i) => copies.map((dx, c) => (
+          <g key={`${i}-${c}`}>
+            <path ref={(el) => { base.current[i * 2 + c] = el; }} d={`M${x + dx},${cfg.y1} L${x + dx},${cfg.y2}`} fill="none" stroke="var(--stone)" strokeOpacity=".45" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <path ref={(el) => { glow.current[i * 2 + c] = el; }} d={`M${x + dx},${cfg.y1} L${x + dx},${cfg.y2}`} fill="none" stroke="var(--ember-300)" strokeOpacity="0" strokeWidth="1.4" vectorEffect="non-scaling-stroke" filter="url(#stage-glow)" />
+          </g>
+        )))}
+      </g>
+    </g>
+  );
+}
+
+/* ---------- Piano: şəkildəki klaviaturanın yerində ---------- */
+const KB = { x: 348, y: 632, w: 394, h: 50 };
+const WHITE = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33, 659.25];
 const BLACK: { after: number; f: number }[] = [
-  { after: 0, f: 277.18 }, { after: 1, f: 311.13 }, { after: 3, f: 369.99 }, { after: 4, f: 415.3 }, { after: 5, f: 466.16 },
+  { after: 0, f: 277.18 }, { after: 1, f: 311.13 }, { after: 3, f: 369.99 }, { after: 4, f: 415.3 }, { after: 5, f: 466.16 }, { after: 7, f: 554.37 }, { after: 8, f: 622.25 },
 ];
 
 function PianoKeys({ onNote, soundOn }: { onNote: (x: number, y: number) => void; soundOn: boolean }) {
-  const [pressed, setPressed] = useState<string | null>(null);
+  const [lit, setLit] = useState<Record<string, number>>({});
   const down = useRef(false);
-  const box = useRef<HTMLDivElement>(null);
+  const kw = KB.w / WHITE.length;
   const press = (id: string, f: number, e: React.PointerEvent) => {
     if (soundOn) playNote("piano", f);
-    setPressed(id);
-    setTimeout(() => setPressed((p) => (p === id ? null : p)), 260);
-    const r = box.current!.getBoundingClientRect();
+    const stamp = Date.now();
+    setLit((l) => ({ ...l, [id]: stamp }));
+    setTimeout(() => setLit((l) => (l[id] === stamp ? { ...l, [id]: 0 } : l)), 180);
+    const r = (e.currentTarget as SVGElement).ownerSVGElement!.getBoundingClientRect();
     onNote(e.clientX - r.left, e.clientY - r.top - 40);
   };
+  const keyProps = (id: string, f: number) => ({
+    onPointerDown: (e: React.PointerEvent) => { down.current = true; (e.target as Element).releasePointerCapture?.(e.pointerId); press(id, f, e); },
+    onPointerEnter: (e: React.PointerEvent) => { if (down.current) press(id, f, e); },
+    style: { cursor: "pointer", transition: "fill-opacity .6s ease-out, stroke .6s ease-out" },
+  });
   return (
-    <div ref={box} className="absolute inset-x-5 md:inset-x-10 bottom-8 top-[34%] select-none" onPointerUp={() => (down.current = false)} onPointerLeave={() => (down.current = false)}>
-      <div className="relative h-full flex gap-[3px]">
-        {WHITE.map((f, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={`C${i}`}
-            onPointerDown={(e) => { down.current = true; press(`w${i}`, f, e); }}
-            onPointerEnter={(e) => { if (down.current) press(`w${i}`, f, e); }}
-            className="relative flex-1 rounded-b-[14px] rounded-t-[4px] border border-[var(--stone)] transition-all duration-150"
-            style={{ background: pressed === `w${i}` ? "var(--ember-300)" : "var(--paper)", boxShadow: pressed === `w${i}` ? "inset 0 -2px 0 rgb(var(--rgb-graphite)/.1), 0 0 30px rgb(var(--rgb-ember-300)/.7)" : "inset 0 -8px 0 rgb(var(--rgb-graphite)/.08), 0 8px 20px -12px rgb(var(--rgb-graphite)/.6)", transform: pressed === `w${i}` ? "translateY(3px)" : "none" }}
-          />
-        ))}
-        {BLACK.map((b, i) => (
-          <button
-            key={`b${i}`}
-            type="button"
-            aria-label={`#${i}`}
-            onPointerDown={(e) => { down.current = true; press(`b${i}`, b.f, e); }}
-            onPointerEnter={(e) => { if (down.current) press(`b${i}`, b.f, e); }}
-            className="absolute top-0 h-[60%] rounded-b-[10px] transition-all duration-150 z-10"
-            style={{ left: `calc(${((b.after + 1) / WHITE.length) * 100}% - 4.2%)`, width: "7%", background: pressed === `b${i}` ? "var(--ember-500)" : "var(--graphite)", boxShadow: "0 10px 18px -8px rgb(var(--rgb-graphite)/.6)" }}
-          />
-        ))}
-      </div>
-    </div>
+    <g onPointerUp={() => (down.current = false)} onPointerLeave={() => (down.current = false)}>
+      {/* şəkildəki kiçik klaviaturanın üstünü örtürük, öz klavişlərimizi çəkirik */}
+      <rect x={KB.x - 6} y={KB.y - 6} width={KB.w + 12} height={KB.h + 10} fill="var(--graphite)" />
+      {WHITE.map((f, i) => {
+        const on = !!lit[`w${i}`];
+        return <rect key={i} x={KB.x + i * kw} y={KB.y} width={kw - 2} height={KB.h} rx="2" fill="var(--ember-300)" fillOpacity={on ? 0.9 : 0.03} stroke={on ? "var(--ember-300)" : "var(--stone)"} strokeOpacity={on ? 1 : 0.45} strokeWidth="1" vectorEffect="non-scaling-stroke" filter={on ? "url(#stage-glow)" : undefined} aria-hidden {...keyProps(`w${i}`, f)} />;
+      })}
+      {BLACK.map((b, i) => {
+        const on = !!lit[`b${i}`];
+        return <rect key={`b${i}`} x={KB.x + (b.after + 1) * kw - kw * 0.32} y={KB.y} width={kw * 0.6} height={KB.h * 0.6} rx="1.5" fill={on ? "var(--ember-300)" : "var(--stone)"} fillOpacity={on ? 0.95 : 0.3} stroke="var(--stone)" strokeOpacity=".45" strokeWidth="1" vectorEffect="non-scaling-stroke" filter={on ? "url(#stage-glow)" : undefined} aria-hidden {...keyProps(`b${i}`, b.f)} />;
+      })}
+    </g>
   );
 }
