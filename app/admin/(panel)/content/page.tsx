@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ContentTabs } from "./tabs";
 import { requireAdmin, getCatalog, type InstRow, type AgeRow } from "@/lib/admin";
 import { saveSettings, saveInstrument, deleteInstrument, saveAgeGroup, deleteAgeGroup, saveTeacher, deleteTeacher, saveReview, setReviewApproval, deleteReview } from "../../actions";
 import { AForm, Field, Submit, FormActions, ActionButton, ConfirmDelete, ColorField } from "../form";
@@ -24,14 +24,13 @@ export default async function Content({ searchParams }: { searchParams: Promise<
   return (
     <div className="max-w-[1100px]">
       <PageHead label="Sayt məzmunu" title="Məzmun" action={action} />
-      <nav className="flex flex-wrap gap-2 -mt-2 mb-6" aria-label="Bölmələr">
-        {TABS.map((t) => <Link key={t.k} href={`/admin/content?tab=${t.k}`} className="a-chip" aria-current={tab === t.k}>{t.l}</Link>)}
-      </nav>
-      {tab === "prices" && <Prices sb={sb} />}
-      {tab === "instruments" && <Instruments sb={sb} />}
-      {tab === "ages" && <AgeGroups sb={sb} />}
-      {tab === "teachers" && <Teachers sb={sb} />}
-      {tab === "reviews" && <Reviews sb={sb} />}
+      <ContentTabs tabs={TABS} current={tab}>
+        {tab === "prices" && <Prices sb={sb} />}
+        {tab === "instruments" && <Instruments sb={sb} />}
+        {tab === "ages" && <AgeGroups sb={sb} />}
+        {tab === "teachers" && <Teachers sb={sb} />}
+        {tab === "reviews" && <Reviews sb={sb} />}
+      </ContentTabs>
     </div>
   );
 }
@@ -185,10 +184,9 @@ function TeacherForm({ t, instruments }: { t?: T; instruments: InstRow[] }) {
 }
 
 async function Teachers({ sb }: { sb: SB }) {
-  const { data, error } = await sb.from("teachers").select("*").order("sort");
+  const [{ data, error }, { instruments }] = await Promise.all([sb.from("teachers").select("*").order("sort"), getCatalog(sb)]);
   if (error) throw new Error("teachers: " + error.message);
   const list = (data ?? []) as T[];
-  const { instruments } = await getCatalog(sb);
   return (
     <div className="grid gap-4">
       {list.map((t) => <TeacherForm key={t.id} t={t} instruments={instruments} />)}

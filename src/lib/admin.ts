@@ -1,16 +1,18 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 
 /** Hər admin səhifəsində və hər yazma əməliyyatında serverdə yenidən yoxlanır. RLS son müdafiə xəttidir. */
-export async function requireAdmin() {
+// cache(): bir sorğu daxilində layout + səhifə + action eyni yoxlamanı təkrar etmir (1 dəfə gedir)
+export const requireAdmin = cache(async () => {
   const sb = await supabaseServer();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) redirect("/admin/login");
   const { data: isAdmin } = await sb.rpc("is_admin");
   if (!isAdmin) redirect("/admin/login?e=forbidden");
   return { sb, user };
-}
+});
 
 export const STATUS = [
   { v: "new", l: "Yeni" },
@@ -23,7 +25,7 @@ export const STATUS = [
 export type InstRow = { id: string; slug: string; name: string; short: string; for_who: string; color: string; sort: number; is_published: boolean };
 export type AgeRow = { id: string; code: string; label: string; min_age: number; max_age: number | null; sort: number; is_published: boolean };
 
-export async function getCatalog(sb: Awaited<ReturnType<typeof supabaseServer>>) {
+export const getCatalog = cache(async (sb: Awaited<ReturnType<typeof supabaseServer>>) => {
   const [{ data: inst, error: e1 }, { data: ages, error: e2 }] = await Promise.all([
     sb.from("instruments").select("*").order("sort"),
     sb.from("age_groups").select("*").order("sort"),
@@ -39,7 +41,7 @@ export async function getCatalog(sb: Awaited<ReturnType<typeof supabaseServer>>)
     instColor: (slug: string | null) => (slug ? instruments.find((i) => i.slug === slug)?.color ?? null : null),
     ageLabel: (code: string) => ageGroups.find((a) => a.code === code)?.label ?? code.replace("-", "–"),
   };
-}
+});
 /** Köhnə müraciətlərdəki "Həftəsonu" saytdakı forma ilə eyni — "Şənbə" */
 export const fmtTime = (s: string | null | undefined) => (s ?? "").replace(/Həftəsonu/g, "Şənbə");
 export const FORMAT_NAMES: Record<string, string> = { individual: "Fərdi", group: "Qrup", duet: "Duet" };

@@ -32,7 +32,9 @@ export async function middleware(req: NextRequest) {
   };
 
   if (!user && !isLogin) return redirect("/admin/login");
-  if (user) {
+  // Admin hüququ hər səhifədə serverdə (requireAdmin) yoxlanır; burada yalnız login səhifəsi üçün —
+  // hər keçiddə əlavə sorğu getməsin deyə
+  if (user && isLogin) {
     const { data: isAdmin } = await sb.rpc("is_admin");
     if (!isAdmin) {
       await sb.auth.signOut();
