@@ -9,6 +9,10 @@ import type {
 
 // Bulud build mühitindən Supabase-ə şəbəkə bağlı ola bilər: yalnız BUILD zamanı mock-a düşür.
 // Production-da (Vercel) xəta olarsa ISR köhnə səhifəni saxlayır.
+// Konsertə ayrıca video əlavə olunmayıbsa, saytda standart video və poster göstərilir
+const DEFAULT_VIDEO = "/concert/loop.mp4";
+const DEFAULT_POSTER = "/concert/poster.webp";
+
 const IS_BUILD = process.env.NEXT_PHASE === "phase-production-build";
 async function safe<T>(fn: () => Promise<T>, fallback: () => T, label: string): Promise<T> {
   try { return await fn(); } catch (e) {
@@ -44,7 +48,7 @@ export async function getUpcomingConcert(): Promise<Concert | null> {
     if (e2) throw e2;
     return {
       id: c.id, title: c.title, starts_at: c.starts_at, venue: c.venue, seat_limit: c.seat_limit,
-      registered: Number(taken ?? 0), program: (c.program ?? []) as ConcertTrack[], video_url: c.video_url, poster_url: c.poster_url, is_published: c.is_published,
+      registered: Number(taken ?? 0), program: (c.program ?? []) as ConcertTrack[], video_url: c.video_url || DEFAULT_VIDEO, poster_url: c.poster_url || DEFAULT_POSTER, is_published: c.is_published,
     };
   }, () => mock.upcomingConcert, "concert");
 }

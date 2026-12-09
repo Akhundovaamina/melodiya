@@ -170,7 +170,7 @@ function ConcertForm({ c }: { c: ConcertRow | null }) {
         <Field name="venue" label="Məkan"><input name="venue" defaultValue={c?.venue} className="a-input" maxLength={160} /></Field>
         <Field name="caption" label="Qısa təsvir (keçmiş konsert üçün)"><input name="caption" defaultValue={c?.caption} className="a-input" maxLength={200} /></Field>
       </div>
-      <Field name="video_url" label="Video linki (istəyə bağlı, mp4)"><input name="video_url" defaultValue={c?.video_url ?? ""} className="a-input" placeholder="/concert/loop.mp4 və ya https://…" /></Field>
+      <Field name="video_url" label="Video linki (istəyə bağlı, mp4)" hint="Boş qalsa, saytda standart konsert videosu göstərilir."><input name="video_url" defaultValue={c?.video_url ?? ""} className="a-input" placeholder="/concert/loop.mp4 və ya https://…" /></Field>
       <fieldset className="grid gap-2">
         <legend className="a-label mb-2">Proqram — trek siyahısı</legend>
         <p className="text-[13px] text-[var(--slate)] -mt-1 mb-1">Treki silmək üçün ifaçının adını boşalt. Yeni trek üçün boş sətirləri doldur — yadda saxlayandan sonra yeni boş sətirlər çıxacaq.</p>
