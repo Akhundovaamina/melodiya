@@ -66,10 +66,10 @@ function LoginForm() {
         <form onSubmit={login} noValidate className="a-card w-full max-w-[400px] p-8 grid gap-4">
           <div className="grid gap-3"><div className="theme-light"><Logo size={30} /></div><p className="a-label">Admin panel</p><h1 className="a-h1">Giriş</h1></div>
           <label className="a-field"><span className="a-label">Email</span>
-            <input className="a-input" type="email" autoComplete="username" aria-invalid={!!fe.email} aria-describedby={fe.email ? "lg-email-err" : undefined} value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="a-input" name="email" id="lg-email" type="email" autoComplete="username" aria-invalid={!!fe.email} aria-describedby={fe.email ? "lg-email-err" : undefined} value={email} onChange={(e) => setEmail(e.target.value)} />
             {fe.email && <span id="lg-email-err" className="a-err">{fe.email}</span>}</label>
           <label className="a-field"><span className="a-label">Şifrə</span>
-            <input className="a-input" type="password" autoComplete="current-password" aria-invalid={!!fe.password} aria-describedby={fe.password ? "lg-pw-err" : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input className="a-input" name="password" id="lg-password" type="password" autoComplete="current-password" aria-invalid={!!fe.password} aria-describedby={fe.password ? "lg-pw-err" : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
             {fe.password && <span id="lg-pw-err" className="a-err">{fe.password}</span>}</label>
           {out && !err && <p role="status" className="text-[15px] text-[var(--slate)]">Hesabdan çıxış edildi.</p>}
           {err && <p role="alert" className="text-[15px] text-[var(--ember-700)]">{err}</p>}

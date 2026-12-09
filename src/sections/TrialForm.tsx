@@ -6,6 +6,7 @@ import { submitTrialRequest } from "@/lib/submit";
 import { isPhone } from "./Concert";
 import type { AgeGroup, AgeGroupItem, Instrument, InstrumentSlug, TrialFormat } from "@/types";
 import { instText } from "@/lib/inst";
+import az from "@/i18n/az"; // admin AZ dilindədir — vaxt AZ mətni ilə saxlanılır
 
 
 export function TrialForm({ instruments, ageGroups }: { instruments: Instrument[]; ageGroups: AgeGroupItem[] }) {
@@ -67,7 +68,7 @@ export function TrialForm({ instruments, ageGroups }: { instruments: Instrument[
         child_age: forWhom === "child" ? parseInt(f.childAge, 10) : undefined,
         age_group: f.ageGroup as AgeGroup,
         instrument_slug: f.instrument === "unsure" ? "" : f.instrument,
-        preferred_time: f.time, format: f.format, lessons_per_week: f.perWeek, consent: f.consent,
+        preferred_time: az.form.times[Number(f.time)] ?? f.time, format: f.format, lessons_per_week: f.perWeek, consent: f.consent,
       });
       setState("done");
     } catch { setState("error"); }
