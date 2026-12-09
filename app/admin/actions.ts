@@ -1,40 +1,73 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/admin";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/lib/supabase/config";
+import type { Res } from "./result";
 
+/* ---------- köməkçilər ---------- */
 const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
-const int = (f: FormData, k: string, d = 0) => { const n = parseInt(String(f.get(k) ?? ""), 10); return Number.isFinite(n) ? n : d; };
+const num = (f: FormData, k: string) => { const s = String(f.get(k) ?? "").trim(); if (!s) return null; const n = Number(s); return Number.isFinite(n) ? Math.trunc(n) : NaN; };
 const bool = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "true";
+const ok = (msg?: string): Res => ({ ok: true, msg });
+const bad = (fields: Record<string, string>, error = "Formada düzəliş lazımdır — qeyd olunan sahələrə bax."): Res => ({ ok: false, error, fields });
+const dbFail = (e: { message?: string; code?: string } | null): Res => {
+  console.error("[admin]", e?.code, e?.message);
+  if (e?.code === "42501") return { ok: false, error: "Bu əməliyyat üçün icazə yoxdur. Yenidən daxil ol." };
+  return { ok: false, error: "Yadda saxlanmadı: bazaya yazmaq alınmadı. Yenidən cəhd et." };
+};
+const digits = (s: string) => s.replace(/\D/g, "");
+const validPhone = (s: string) => /^[+\d\s()-]+$/.test(s) && digits(s).length >= 9 && digits(s).length <= 15;
+const validUrl = (s: string) => /^https:\/\/[^\s]+$/i.test(s);
 function refresh(...paths: string[]) { revalidatePath("/"); paths.forEach((p) => revalidatePath(p)); }
-function fail(msg: string): never { throw new Error(msg); }
 
 /* ---------- Müraciətlər ---------- */
-export async function setRequestStatus(f: FormData) {
+export async function setRequestStatus(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
-  // Yalnız göndərilən sahələr dəyişir (status seçimi qeydi silmir və əksinə)
   const patch: Record<string, string | null> = {};
   if (f.has("status")) {
     const status = str(f, "status");
-    if (!["new", "called", "scheduled", "enrolled"].includes(status)) fail("Yanlış status");
+    if (!["new", "called", "scheduled", "enrolled"].includes(status)) return { ok: false, error: "Yanlış status." };
     patch.status = status;
   }
-  if (f.has("admin_note")) patch.admin_note = str(f, "admin_note", 1000) || null;
+  if (f.has("admin_note")) {
+    const note = str(f, "admin_note", 2000);
+    if (note.length > 1000) return bad({ admin_note: "Qeyd 1000 simvoldan uzun ola bilməz." });
+    patch.admin_note = note || null;
+  }
   const { error } = await sb.from("trial_requests").update(patch).eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  if (error) return dbFail(error);
   refresh("/admin/requests", "/admin");
+  return ok(f.has("admin_note") ? "Qeyd yadda saxlandı" : "Status yeniləndi");
 }
-export async function deleteRequest(f: FormData) {
+export async function deleteRequest(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
   const { error } = await sb.from("trial_requests").delete().eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  if (error) return dbFail(error);
   refresh("/admin/requests", "/admin");
+  return ok("Müraciət silindi");
 }
 
 /* ---------- Konsertlər ---------- */
-export async function saveConcert(f: FormData) {
+export async function saveConcert(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
   const id = str(f, "id");
+  const e: Record<string, string> = {};
+  const title = str(f, "title", 200);
+  const date = str(f, "date"), time = str(f, "time") || "18:00";
+  const limit = num(f, "seat_limit");
+  const video = str(f, "video_url", 500);
+  if (!title) e.title = "Konsertin adını yaz.";
+  else if (title.length > 120) e.title = "Ad 120 simvoldan uzun ola bilməz.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) e.date = "Tarixi seç.";
+  if (!/^\d{2}:\d{2}$/.test(time)) e.time = "Saatı seç.";
+  const starts = new Date(`${date}T${time}:00+04:00`);
+  if (!e.date && !e.time && !id && starts.getTime() < Date.now()) e.date = "Keçmiş tarix seçilə bilməz.";
+  if (limit === null || Number.isNaN(limit) || limit < 1 || limit > 2000) e.seat_limit = "1 ilə 2000 arasında rəqəm yaz.";
+  if (video && !(validUrl(video) || /^\/[\w\-./]+\.(mp4|webm)$/i.test(video))) e.video_url = "https:// ilə başlayan link və ya /concert/… faylı olmalıdır.";
+
   const performers = f.getAll("p_performer").map(String);
   const program = performers.map((p, i) => ({
     performer: p.trim().slice(0, 80),
@@ -43,181 +76,224 @@ export async function saveConcert(f: FormData) {
     months_studying: parseInt(String(f.getAll("p_months")[i] ?? ""), 10) || null,
     is_teacher: String(f.getAll("p_teacher")[i] ?? "") === "1",
   })).filter((r) => r.performer);
-  const date = str(f, "date"), time = str(f, "time") || "18:00";
-  if (!date) fail("Tarix boşdur");
-  const row = {
-    title: str(f, "title", 120) || fail("Ad boşdur"),
-    starts_at: new Date(`${date}T${time}:00+04:00`).toISOString(),
-    venue: str(f, "venue", 160),
-    seat_limit: Math.max(0, int(f, "seat_limit", 40)),
-    caption: str(f, "caption", 200),
-    video_url: str(f, "video_url", 500) || null,
-    is_published: bool(f, "is_published"),
-    program,
-  };
-  const q = id ? sb.from("concerts").update(row).eq("id", id) : sb.from("concerts").insert(row);
-  const { error } = await q;
-  if (error) fail(error.message);
+  if (program.some((r) => r.age !== null && (r.age < 3 || r.age > 99))) e.program = "İfaçının yaşı 3–99 arasında olmalıdır.";
+  else if (program.some((r) => r.months_studying !== null && (r.months_studying < 0 || r.months_studying > 600))) e.program = "“Neçə ay” 0–600 arasında olmalıdır.";
+  if (Object.keys(e).length) return bad(e);
+
+  const row = { title, starts_at: starts.toISOString(), venue: str(f, "venue", 160), seat_limit: limit!, caption: str(f, "caption", 200), video_url: video || null, is_published: bool(f, "is_published"), program };
+  const { error } = id ? await sb.from("concerts").update(row).eq("id", id) : await sb.from("concerts").insert(row);
+  if (error) return dbFail(error);
   refresh("/admin/concerts", "/admin");
-  redirect("/admin/concerts");
+  return ok(id ? "Konsert yeniləndi" : "Konsert əlavə olundu");
 }
-export async function deleteConcert(f: FormData) {
+export async function deleteConcert(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
   const { error } = await sb.from("concerts").delete().eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  if (error) return dbFail(error);
   refresh("/admin/concerts", "/admin");
-  redirect("/admin/concerts");
+  return ok("Konsert silindi");
 }
-export async function setConcertLimit(f: FormData) {
+export async function setConcertLimit(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
-  const { error } = await sb.from("concerts").update({ seat_limit: Math.max(0, int(f, "seat_limit", 0)) }).eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  const id = str(f, "id");
+  const limit = num(f, "seat_limit");
+  if (limit === null || Number.isNaN(limit) || limit < 1 || limit > 2000) return bad({ seat_limit: "1 ilə 2000 arasında rəqəm yaz." });
+  const { data: regs } = await sb.from("concert_registrations").select("seats").eq("concert_id", id).eq("waitlist", false);
+  const taken = (regs ?? []).reduce((s, r) => s + r.seats, 0);
+  if (limit < taken) return bad({ seat_limit: `Artıq ${taken} nəfər qeydiyyatdadır — limit bundan az ola bilməz.` });
+  const { error } = await sb.from("concerts").update({ seat_limit: limit }).eq("id", id);
+  if (error) return dbFail(error);
   refresh("/admin/concerts", "/admin");
+  return ok(`Limit ${limit} oldu · saytda ${limit - taken} yer qalır`);
 }
-export async function toggleConcertPublished(f: FormData) {
+export async function toggleConcertPublished(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
-  const { error } = await sb.from("concerts").update({ is_published: str(f, "to") === "1" }).eq("id", str(f, "id"));
-  if (error) fail(error.message);
-  refresh("/admin/concerts");
-}
-export async function moveRegistration(f: FormData) {
-  const { sb } = await requireAdmin();
-  const { error } = await sb.from("concert_registrations").update({ waitlist: str(f, "to") === "wait" }).eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  const to = str(f, "to") === "1";
+  const { error } = await sb.from("concerts").update({ is_published: to }).eq("id", str(f, "id"));
+  if (error) return dbFail(error);
   refresh("/admin/concerts", "/admin");
+  return ok(to ? "Konsert saytda göstərilir" : "Konsert saytda gizlədildi");
 }
-export async function deleteRegistration(f: FormData) {
+export async function moveRegistration(f: FormData): Promise<Res> {
+  const { sb } = await requireAdmin();
+  const toWait = str(f, "to") === "wait";
+  const { error } = await sb.from("concert_registrations").update({ waitlist: toWait }).eq("id", str(f, "id"));
+  if (error) return dbFail(error);
+  refresh("/admin/concerts", "/admin");
+  return ok(toWait ? "Gözləmə siyahısına köçürüldü" : "Qonaq siyahısına qaytarıldı");
+}
+export async function deleteRegistration(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
   const { error } = await sb.from("concert_registrations").delete().eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  if (error) return dbFail(error);
   refresh("/admin/concerts", "/admin");
+  return ok("Qeydiyyat silindi");
 }
 
 /* ---------- Məzmun: alətlər ---------- */
-export async function saveInstrument(f: FormData) {
+export async function saveInstrument(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
-  const color = str(f, "color", 7);
-  const { error } = await sb.from("instruments").update({
-    name: str(f, "name", 60) || fail("Ad boşdur"),
-    short: str(f, "short", 80),
-    for_who: str(f, "for_who", 400),
-    color: /^#[0-9A-Fa-f]{6}$/.test(color) ? color : "#FF5A1F",
-    sort: int(f, "sort", 0),
-    is_published: bool(f, "is_published"),
-  }).eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  const name = str(f, "name", 100), color = str(f, "color", 7), sort = num(f, "sort");
+  const e: Record<string, string> = {};
+  if (!name) e.name = "Alətin adını yaz."; else if (name.length > 60) e.name = "Ad 60 simvoldan uzun ola bilməz.";
+  if (str(f, "short", 200).length > 80) e.short = "80 simvoldan uzun ola bilməz.";
+  if (str(f, "for_who", 800).length > 400) e.for_who = "400 simvoldan uzun ola bilməz.";
+  if (!/^#[0-9A-Fa-f]{6}$/.test(color)) e.color = "Rəngi seç.";
+  if (sort === null || Number.isNaN(sort)) e.sort = "Sıra rəqəm olmalıdır.";
+  if (Object.keys(e).length) return bad(e);
+  const { error } = await sb.from("instruments").update({ name, short: str(f, "short", 80), for_who: str(f, "for_who", 400), color, sort: sort!, is_published: bool(f, "is_published") }).eq("id", str(f, "id"));
+  if (error) return dbFail(error);
   refresh("/admin/content");
+  return ok(`${name} yadda saxlandı`);
 }
 
 /* ---------- Məzmun: müəllimlər ---------- */
-async function uploadPhoto(sb: Awaited<ReturnType<typeof requireAdmin>>["sb"], file: File | null) {
-  if (!file || !file.size) return null;
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) fail("Şəkil JPG, PNG və ya WEBP olmalıdır");
-  if (file.size > 4 * 1024 * 1024) fail("Şəkil 4 MB-dan kiçik olmalıdır");
+async function uploadPhoto(sb: Awaited<ReturnType<typeof requireAdmin>>["sb"], file: File) {
   const ext = file.type.split("/")[1].replace("jpeg", "jpg");
   const path = `teachers/${crypto.randomUUID()}.${ext}`;
   const { error } = await sb.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
-  if (error) fail(error.message);
-  return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+  if (error) return { error };
+  return { url: sb.storage.from("media").getPublicUrl(path).data.publicUrl };
 }
-export async function saveTeacher(f: FormData) {
+export async function saveTeacher(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
   const id = str(f, "id");
-  const photo = await uploadPhoto(sb, f.get("photo") as File | null);
-  const row: Record<string, unknown> = {
-    name: str(f, "name", 80) || fail("Ad boşdur"),
-    instrument_slug: str(f, "instrument_slug"),
-    experience_years: Math.max(0, int(f, "experience_years", 0)),
-    bio: str(f, "bio", 800),
-    sort: int(f, "sort", 0),
-    is_published: bool(f, "is_published"),
-  };
-  if (photo) row.photo_url = photo;
-  const q = id ? sb.from("teachers").update(row).eq("id", id) : sb.from("teachers").insert(row);
-  const { error } = await q;
-  if (error) fail(error.message);
+  const name = str(f, "name", 120), exp = num(f, "experience_years"), sort = num(f, "sort"), slug = str(f, "instrument_slug");
+  const file = f.get("photo") as File | null;
+  const e: Record<string, string> = {};
+  if (!name) e.name = "Ad Soyad yaz."; else if (name.length > 80) e.name = "80 simvoldan uzun ola bilməz.";
+  if (!["piano", "guitar", "tar", "kamancha", "violin", "nagara", "vocal"].includes(slug)) e.instrument_slug = "Aləti seç.";
+  if (exp === null || Number.isNaN(exp) || exp < 0 || exp > 70) e.experience_years = "0–70 arasında rəqəm.";
+  if (sort === null || Number.isNaN(sort)) e.sort = "Rəqəm olmalıdır.";
+  if (str(f, "bio", 1600).length > 800) e.bio = "Bio 800 simvoldan uzun ola bilməz.";
+  if (file && file.size) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) e.photo = "Şəkil JPG, PNG və ya WEBP olmalıdır.";
+    else if (file.size > 4 * 1024 * 1024) e.photo = "Şəkil 4 MB-dan kiçik olmalıdır.";
+  }
+  if (Object.keys(e).length) return bad(e);
+  const row: Record<string, unknown> = { name, instrument_slug: slug, experience_years: exp, bio: str(f, "bio", 800), sort, is_published: bool(f, "is_published") };
+  if (file && file.size) {
+    const up = await uploadPhoto(sb, file);
+    if (up.error) return { ok: false, error: "Şəkil yüklənmədi. Yenidən cəhd et.", fields: { photo: "Şəkil yüklənmədi." } };
+    row.photo_url = up.url;
+  }
+  const { error } = id ? await sb.from("teachers").update(row).eq("id", id) : await sb.from("teachers").insert(row);
+  if (error) return dbFail(error);
   refresh("/admin/content");
+  return ok(id ? `${name} yadda saxlandı` : `${name} əlavə olundu`);
 }
-export async function deleteTeacher(f: FormData) {
+export async function deleteTeacher(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
   const { error } = await sb.from("teachers").delete().eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  if (error) return dbFail(error);
   refresh("/admin/content");
+  return ok("Müəllim silindi");
 }
 
 /* ---------- Məzmun: qiymətlər və əlaqə ---------- */
-export async function saveSettings(f: FormData) {
+export async function saveSettings(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
-  const { error } = await sb.from("settings").update({
-    individual: Math.max(0, int(f, "individual", 120)),
-    group_price: Math.max(0, int(f, "group_price", 70)),
-    duet_discount: Math.min(90, Math.max(0, int(f, "duet_discount", 30))),
-    phone: str(f, "phone", 40),
-    whatsapp: str(f, "whatsapp", 20).replace(/\D/g, ""),
-    instagram: str(f, "instagram", 60).replace(/^@/, ""),
-    address: str(f, "address", 160),
-    map_url: str(f, "map_url", 500),
-  }).eq("id", 1);
-  if (error) fail(error.message);
+  const ind = num(f, "individual"), grp = num(f, "group_price"), disc = num(f, "duet_discount");
+  const phone = str(f, "phone", 40), wa = digits(str(f, "whatsapp", 30)), map = str(f, "map_url", 500), ig = str(f, "instagram", 80).replace(/^@/, "");
+  const e: Record<string, string> = {};
+  if (ind === null || Number.isNaN(ind) || ind < 1 || ind > 5000) e.individual = "1–5000 AZN arasında rəqəm.";
+  if (grp === null || Number.isNaN(grp) || grp < 1 || grp > 5000) e.group_price = "1–5000 AZN arasında rəqəm.";
+  if (disc === null || Number.isNaN(disc) || disc < 0 || disc > 90) e.duet_discount = "0–90 arasında faiz.";
+  if (!validPhone(phone)) e.phone = "Telefon düzgün deyil. Nümunə: +994 50 123 45 67";
+  if (wa.length < 11 || wa.length > 15) e.whatsapp = "994 ilə başlayan tam nömrə: 994501234567";
+  if (ig && !/^[\w.]{1,30}$/.test(ig)) e.instagram = "Yalnız istifadəçi adı: melodiya.baku";
+  if (!str(f, "address", 160)) e.address = "Ünvanı yaz.";
+  if (map && !validUrl(map)) e.map_url = "https:// ilə başlayan link olmalıdır.";
+  if (Object.keys(e).length) return bad(e);
+  const { error } = await sb.from("settings").update({ individual: ind, group_price: grp, duet_discount: disc, phone, whatsapp: wa, instagram: ig, address: str(f, "address", 160), map_url: map }).eq("id", 1);
+  if (error) return dbFail(error);
   refresh("/admin/content");
+  return ok("Yadda saxlandı · saytda kartlar və kalkulyator yeniləndi");
 }
 
 /* ---------- Məzmun: rəylər ---------- */
-export async function saveReview(f: FormData) {
+export async function saveReview(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
   const id = str(f, "id");
-  const age = int(f, "age", 0);
-  const row = {
-    author: str(f, "author", 80) || fail("Müəllif boşdur"),
-    age: age > 0 ? age : null,
-    role: str(f, "role") === "parent" ? "parent" : "student",
-    text: str(f, "text", 800) || fail("Mətn boşdur"),
-    is_approved: bool(f, "is_approved"),
-  };
-  const q = id ? sb.from("reviews").update(row).eq("id", id) : sb.from("reviews").insert(row);
-  const { error } = await q;
-  if (error) fail(error.message);
+  const author = str(f, "author", 120), text = str(f, "text", 1600), age = num(f, "age");
+  const e: Record<string, string> = {};
+  if (!author) e.author = "Müəllifin adını yaz."; else if (author.length > 80) e.author = "80 simvoldan uzun ola bilməz.";
+  if (age !== null && (Number.isNaN(age) || age < 3 || age > 110)) e.age = "3–110 arasında.";
+  if (!text) e.text = "Rəyin mətnini yaz."; else if (text.length > 800) e.text = "800 simvoldan uzun ola bilməz.";
+  if (Object.keys(e).length) return bad(e);
+  const approved = bool(f, "is_approved");
+  const row = { author, age: age ?? null, role: str(f, "role") === "parent" ? "parent" : "student", text, is_approved: approved };
+  const { error } = id ? await sb.from("reviews").update(row).eq("id", id) : await sb.from("reviews").insert(row);
+  if (error) return dbFail(error);
   refresh("/admin/content");
+  return ok(approved ? "Rəy əlavə olundu və saytda görünür" : "Rəy əlavə olundu · təsdiqdən sonra saytda görünəcək");
 }
-export async function setReviewApproval(f: FormData) {
+export async function setReviewApproval(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
-  const { error } = await sb.from("reviews").update({ is_approved: str(f, "to") === "1" }).eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  const to = str(f, "to") === "1";
+  const { error } = await sb.from("reviews").update({ is_approved: to }).eq("id", str(f, "id"));
+  if (error) return dbFail(error);
   refresh("/admin/content");
+  return ok(to ? "Rəy təsdiqləndi · saytda görünür" : "Rəy saytdan çıxarıldı");
 }
-export async function deleteReview(f: FormData) {
+export async function deleteReview(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
   const { error } = await sb.from("reviews").delete().eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  if (error) return dbFail(error);
   refresh("/admin/content");
+  return ok("Rəy silindi");
 }
 
 /* ---------- Mesajlar ---------- */
-export async function setMessageRead(f: FormData) {
+export async function setMessageRead(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
-  const { error } = await sb.from("teacher_messages").update({ is_read: str(f, "to") === "1" }).eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  const to = str(f, "to") === "1";
+  const { error } = await sb.from("teacher_messages").update({ is_read: to }).eq("id", str(f, "id"));
+  if (error) return dbFail(error);
   revalidatePath("/admin/messages"); revalidatePath("/admin");
+  return ok(to ? "Oxundu kimi işarələndi" : "Oxunmamış kimi işarələndi");
 }
-export async function deleteMessage(f: FormData) {
+export async function deleteMessage(f: FormData): Promise<Res> {
   const { sb } = await requireAdmin();
   const { error } = await sb.from("teacher_messages").delete().eq("id", str(f, "id"));
-  if (error) fail(error.message);
+  if (error) return dbFail(error);
   revalidatePath("/admin/messages"); revalidatePath("/admin");
+  return ok("Mesaj silindi");
 }
 
 /* ---------- Hesab ---------- */
-export async function changePassword(f: FormData) {
-  const { sb } = await requireAdmin();
-  const p1 = str(f, "password", 200), p2 = str(f, "password2", 200);
-  if (p1.length < 10) redirect("/admin/password?e=short");
-  if (p1 !== p2) redirect("/admin/password?e=match");
+export async function changePassword(f: FormData): Promise<Res> {
+  const { sb, user } = await requireAdmin();
+  const jar = await cookies();
+  const isReset = jar.get("mld_pw_reset")?.value === "1"; // yalnız emaildəki bərpa linkindən sonra (10 dəq)
+  const old = String(f.get("old_password") ?? ""), p1 = String(f.get("password") ?? ""), p2 = String(f.get("password2") ?? "");
+  const e: Record<string, string> = {};
+  if (!isReset && !old) e.old_password = "Hazırkı şifrəni yaz.";
+  if (p1.length < 10) e.password = "Ən azı 10 simvol olmalıdır.";
+  else if (!(/[A-Za-zƏəĞğIıÖöÜüŞşÇç]/.test(p1) && /\d/.test(p1))) e.password = "Zəif şifrə: hərf və rəqəm qarışıq olmalıdır.";
+  else if (p1.length > 72) e.password = "72 simvoldan uzun ola bilməz.";
+  else if (!isReset && p1 === old) e.password = "Yeni şifrə köhnəsi ilə eyni olmamalıdır.";
+  if (!e.password && p1 !== p2) e.password2 = "Şifrələr eyni deyil.";
+  if (Object.keys(e).length) return bad(e);
+
+  if (!isReset) {
+    // Köhnə şifrəni ayrıca, cookie-siz klientlə yoxlayırıq — əsas sessiyaya toxunmur
+    const check = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { error: wrong } = await check.auth.signInWithPassword({ email: user.email ?? "", password: old });
+    if (wrong) return bad({ old_password: "Hazırkı şifrə yanlışdır." }, "Hazırkı şifrə yanlışdır.");
+    await check.auth.signOut({ scope: "local" });
+  }
   const { error } = await sb.auth.updateUser({ password: p1 });
-  if (error) redirect("/admin/password?e=fail");
-  redirect("/admin/password?ok=1");
+  if (error) {
+    if (/weak|pwned|leaked/i.test(error.message)) return bad({ password: "Bu şifrə zəifdir və ya sızmış şifrələr siyahısındadır. Başqasını seç." });
+    if (/same/i.test(error.message)) return bad({ password: "Yeni şifrə köhnəsi ilə eyni olmamalıdır." });
+    return dbFail(error);
+  }
+  if (isReset) jar.delete("mld_pw_reset");
+  return ok("Şifrə dəyişdirildi");
 }
 export async function signOut() {
   const { sb } = await requireAdmin();
   await sb.auth.signOut();
-  redirect("/admin/login");
+  redirect("/admin/login?out=1");
 }

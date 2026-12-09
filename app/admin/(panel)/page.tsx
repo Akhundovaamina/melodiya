@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireAdmin, INST_NAMES, STATUS } from "@/lib/admin";
-import { PageHead, Progress, Empty, instDot } from "./kit";
+import { PageHead, Progress, Empty, EmptyState, instDot, fmtBaku } from "./kit";
 
 const DAY = 864e5;
 const bakuStart = (unit: "day" | "month") => {
@@ -12,13 +12,16 @@ const STATUS_BADGE: Record<string, string> = { new: "a-badge a-badge-ember", cal
 
 export default async function Dashboard() {
   const { sb } = await requireAdmin();
-  const [{ count: today }, { count: month }, { count: unread }, { data: concerts }, { data: latest }] = await Promise.all([
+  const res = await Promise.all([
     sb.from("trial_requests").select("id", { count: "exact", head: true }).gte("created_at", bakuStart("day")),
     sb.from("trial_requests").select("id", { count: "exact", head: true }).gte("created_at", bakuStart("month")),
     sb.from("teacher_messages").select("id", { count: "exact", head: true }).eq("is_read", false),
     sb.from("concerts").select("id,title,seat_limit,starts_at,venue,is_published").gt("starts_at", new Date().toISOString()).order("starts_at").limit(1),
-    sb.from("trial_requests").select("id,name,phone,instrument_slug,status,created_at").order("created_at", { ascending: false }).limit(5),
+    sb.from("trial_requests").select("id,name,phone,for_whom,child_name,instrument_slug,status,created_at").order("created_at", { ascending: false }).limit(5),
   ]);
+  const failed = res.find((r) => r.error);
+  if (failed) throw new Error("dashboard: " + failed.error!.message);
+  const [{ count: today }, { count: month }, { count: unread }, { data: concerts }, { data: latest }] = res;
   const c = concerts?.[0];
   let taken = 0, waiting = 0;
   if (c) {
@@ -29,14 +32,14 @@ export default async function Dashboard() {
   const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("az-AZ", { timeZone: "Asia/Baku", ...o });
 
   const kpis = [
-    { label: "Bugünkü müraciətlər", value: String(today ?? 0), href: "/admin/requests?status=new", note: `Bu ay ${month ?? 0} nəfər ilk addımı atdı` },
+    { label: "Bugünkü müraciətlər", value: String(today ?? 0), href: "/admin/requests", note: `Bu ay ${month ?? 0} nəfər ilk addımı atdı` },
     { label: "Konsertdə dolan yerlər", value: c ? `${taken}/${c.seat_limit}` : "—", href: "/admin/concerts", note: c ? `${Math.round((taken / Math.max(1, c.seat_limit)) * 100)}% dolub${waiting ? ` · gözləmədə ${waiting}` : ""}` : "Yaxınlaşan konsert yoxdur", bar: c ? [taken, c.seat_limit] as const : null },
     { label: "Oxunmamış mesajlar", value: String(unread ?? 0), href: "/admin/messages", note: "“Müəllimə yaz” formasından" },
   ];
 
   return (
     <div className="max-w-[1180px]">
-      <PageHead label="Dashboard" title="Bu gün Melodiya-da" action={<Link href="/admin/requests" className="a-btn">Müraciətlərə bax</Link>} />
+      <PageHead label="Dashboard" title="Bu gün Melodiya‑da" action={<Link href="/admin/requests" className="a-btn">Müraciətlərə bax</Link>} />
 
       <div className="grid md:grid-cols-3 gap-4">
         {kpis.map((k) => (
@@ -59,7 +62,7 @@ export default async function Dashboard() {
             <ul>
               {latest.map((r) => (
                 <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.3fr)_1fr_auto] items-center gap-3 px-6 py-3 border-t border-[var(--line-light)]">
-                  <span className="flex items-center gap-3 min-w-0"><span className="a-dot" style={instDot(r.instrument_slug)} /><span className="truncate font-medium">{r.name}</span></span>
+                  <span className="flex items-center gap-3 min-w-0"><span className="a-dot" style={instDot(r.instrument_slug)} /><span className="truncate font-medium">{r.for_whom === "child" && r.child_name ? <>{r.child_name} <span className="text-[13px] font-normal text-[var(--slate)]">· valideyn {r.name}</span></> : r.name}</span></span>
                   <span className="hidden sm:block a-mono text-[var(--slate)]">{r.instrument_slug ? INST_NAMES[r.instrument_slug] : "Bilmir"}</span>
                   <span className="flex items-center gap-3 justify-end">
                     <span className={STATUS_BADGE[r.status]}>{STATUS.find((s) => s.v === r.status)?.l}</span>
@@ -68,7 +71,7 @@ export default async function Dashboard() {
                 </li>
               ))}
             </ul>
-          ) : <div className="px-6 pb-4"><Empty>Hələ müraciət yoxdur</Empty></div>}
+          ) : <div className="border-t border-[var(--line-light)]"><EmptyState title="Hələ müraciət yoxdur" text="Saytdakı sınaq dərsi formasından gələn müraciətlər burada görünəcək." /></div>}
         </section>
 
         <section className="a-card p-6 grid gap-4 content-start">
@@ -80,7 +83,7 @@ export default async function Dashboard() {
             <>
               <div>
                 <p className="font-display text-[30px] leading-tight">{c.title}</p>
-                <p className="mt-1 a-mono text-[var(--slate)]">{fmt(c.starts_at, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>
+                <p className="mt-1 a-mono text-[var(--slate)]">{fmtBaku(c.starts_at)}</p>
                 <p className="text-[15px] text-[var(--slate)]">{c.venue}</p>
               </div>
               <div className="grid gap-2">
@@ -89,7 +92,12 @@ export default async function Dashboard() {
               </div>
               <Link href="/admin/concerts" className="a-btn-2 justify-self-start">Konsertə keç</Link>
             </>
-          ) : <Empty>Yaxınlaşan konsert yoxdur</Empty>}
+          ) : (
+            <div className="grid gap-3">
+              <Empty>Yaxınlaşan konsert yoxdur</Empty>
+              <Link href="/admin/concerts?new=1" className="a-btn justify-self-start">+ Konsert əlavə et</Link>
+            </div>
+          )}
         </section>
       </div>
     </div>

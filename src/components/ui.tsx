@@ -79,7 +79,7 @@ export function Barcode({ code, className = "", color = "currentColor", height =
 /** Melodiya loqosu: Bodoni yazısı, "o" hərfi kiçik vinil (rəng bölmənin temasından gəlir) */
 export function Logo({ className = "", size = 28 }: { className?: string; dark?: boolean; size?: number }) {
   return (
-    <span className={`inline-flex items-baseline font-display leading-none text-ink ${className}`} style={{ fontSize: size }} aria-label="Melodiya">
+    <span className={`inline-flex items-baseline font-display leading-none text-ink ${className}`} style={{ fontSize: size }} role="img" aria-label="Melodiya">
       <span aria-hidden>Mel</span>
       <svg aria-hidden viewBox="0 0 40 40" style={{ width: "0.56em", height: "0.56em", margin: "0 0.02em", transform: "translateY(0.02em)" }}>
         <circle cx="20" cy="20" r="19" fill="var(--c-ink)" />

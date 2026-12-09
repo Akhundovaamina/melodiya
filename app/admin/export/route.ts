@@ -14,15 +14,18 @@ export async function GET(req: NextRequest) {
   const sb = await supabaseServer();
   const { data: { user } } = await sb.auth.getUser();
   const { data: isAdmin } = user ? await sb.rpc("is_admin") : { data: false };
-  if (!user || !isAdmin) return new NextResponse("Forbidden", { status: 403 });
+  if (!user || !isAdmin) return new NextResponse("İcazə yoxdur", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
   const sp = req.nextUrl.searchParams;
   let q = sb.from("trial_requests").select("*").order("created_at", { ascending: false });
-  if (sp.get("instrument")) q = q.eq("instrument_slug", sp.get("instrument")!);
+  const inst = sp.get("instrument");
+  if (inst) q = inst === "unsure" ? q.is("instrument_slug", null) : q.eq("instrument_slug", inst);
+  const term = (sp.get("q") ?? "").replace(/[%,()*\\]/g, " ").trim().slice(0, 60);
+  if (term) q = q.or(`name.ilike.%${term}%,phone.ilike.%${term}%,child_name.ilike.%${term}%`);
   if (sp.get("age")) q = q.eq("age_group", sp.get("age")!);
   if (sp.get("status")) q = q.eq("status", sp.get("status")!);
   const { data, error } = await q;
-  if (error) return new NextResponse(error.message, { status: 500 });
+  if (error) return new NextResponse("Məlumatları almaq alınmadı. Yenidən cəhd et.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
   const head = ["Tarix", "Kimin üçün", "Ad", "Telefon", "Uşağın adı", "Uşağın yaşı", "Yaş qrupu", "Alət", "Format", "Həftədə", "Uyğun vaxt", "Status", "Qeyd"];
   const lines = (data ?? []).map((r) => [

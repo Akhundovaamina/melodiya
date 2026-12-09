@@ -32,14 +32,24 @@ export function Progress({ value, max }: { value: number; max: number }) {
   );
 }
 
-/** Formanın sonu: sağda Ləğv et + Yadda saxla */
-export function FormActions({ cancelHref, saveLabel = "Yadda saxla" }: { cancelHref?: string; saveLabel?: string }) {
+/** Boş hal: ikon + qısa izah + əsas düymə */
+export function EmptyState({ title, text, action }: { title: string; text?: string; action?: React.ReactNode }) {
   return (
-    <div className="flex justify-end gap-2 pt-2">
-      {cancelHref && <a href={cancelHref} className="a-btn-2">Ləğv et</a>}
-      <button className="a-btn">{saveLabel}</button>
+    <div className="grid justify-items-center text-center gap-3 px-6 py-12">
+      <span className="grid place-items-center w-12 h-12 rounded-full bg-[rgb(var(--rgb-ember-100)/.6)] text-[var(--ember-700)]">{Icon.empty}</span>
+      <p className="font-display text-[24px] leading-tight">{title}</p>
+      {text && <p className="max-w-[420px] text-[15px] text-[var(--slate)]">{text}</p>}
+      {action && <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>
   );
+}
+
+/** Bakı vaxtı ilə tarix: "21 dekabr 2026, 18:00" */
+const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+export function fmtBaku(iso: string, o: { year?: boolean; time?: boolean } = {}) {
+  const d = new Date(new Date(iso).getTime() + 4 * 3600e3);
+  const date = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${o.year ? ` ${d.getUTCFullYear()}` : ""}`;
+  return o.time === false ? date : `${date}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 }
 
 export const instDot = (slug: string | null) => ({
