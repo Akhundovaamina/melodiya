@@ -12,9 +12,15 @@ function fail(msg: string): never { throw new Error(msg); }
 /* ---------- Müraciətlər ---------- */
 export async function setRequestStatus(f: FormData) {
   const { sb } = await requireAdmin();
-  const status = str(f, "status");
-  if (!["new", "called", "scheduled", "enrolled"].includes(status)) fail("Yanlış status");
-  const { error } = await sb.from("trial_requests").update({ status, admin_note: str(f, "admin_note", 1000) || null }).eq("id", str(f, "id"));
+  // Yalnız göndərilən sahələr dəyişir (status seçimi qeydi silmir və əksinə)
+  const patch: Record<string, string | null> = {};
+  if (f.has("status")) {
+    const status = str(f, "status");
+    if (!["new", "called", "scheduled", "enrolled"].includes(status)) fail("Yanlış status");
+    patch.status = status;
+  }
+  if (f.has("admin_note")) patch.admin_note = str(f, "admin_note", 1000) || null;
+  const { error } = await sb.from("trial_requests").update(patch).eq("id", str(f, "id"));
   if (error) fail(error.message);
   refresh("/admin/requests", "/admin");
 }

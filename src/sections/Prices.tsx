@@ -111,22 +111,28 @@ type Card = { key: string; title: string; price: number; unit: string; note: str
 /** Danışan bilet-kart: mouse ilə əyilir, işıq kursoru izləyir, qiymət sayılır, ştrix-kod skan olunur */
 function PriceCard({ c, i, featured, cta, week, onPick }: { c: Card; i: number; featured: boolean; cta: string; week: string; onPick: () => void }) {
   const { reducedMotion } = useSite();
-  const { ref, inView } = useInView<HTMLButtonElement>(0.35);
-  const [n, setN] = useState(0);
+  const { ref, inView } = useInView<HTMLButtonElement>(0.1);
+  // Qiymət həmişə düzgün dəyərlə başlayır (admin-dən gələn). Sayma yalnız əlavə effektdir:
+  // kart görünməsə və ya animasiya kəsilsə belə, rəqəm heç vaxt 0-da qalmır.
+  const [n, setN] = useState(c.price);
   const [tilt, setTilt] = useState({ x: 0, y: 0, px: 50, py: 20, on: false });
   const raf = useRef(0);
+  const played = useRef(false);
+
+  useEffect(() => { setN(c.price); }, [c.price]);
 
   useEffect(() => {
-    if (!inView) return;
-    if (reducedMotion) { setN(c.price); return; }
+    if (!inView || played.current || reducedMotion) return;
+    played.current = true;
     const start = performance.now();
     const loop = (now: number) => {
-      const p = Math.min(1, (now - start) / 1300);
-      setN(Math.round(c.price * (1 - Math.pow(1 - p, 3))));
+      const p = Math.min(1, (now - start) / 1100);
+      setN(Math.max(1, Math.round(c.price * (1 - Math.pow(1 - p, 3)))));
       if (p < 1) raf.current = requestAnimationFrame(loop);
+      else setN(c.price);
     };
     raf.current = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf.current);
+    return () => { cancelAnimationFrame(raf.current); setN(c.price); };
   }, [inView, c.price, reducedMotion]);
 
   const onMove = (e: React.PointerEvent) => {

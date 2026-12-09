@@ -2,6 +2,7 @@
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { Logo } from "@/components/ui";
 
 const ERR: Record<string, string> = {
   forbidden: "Bu hesabın admin icazəsi yoxdur.",
@@ -37,29 +38,29 @@ function LoginForm() {
   }
 
   return (
-    <main className="admin flex items-center justify-center p-6">
+    <main className="admin flex items-center justify-center p-6" style={{ background: "var(--graphite)" }}>
       {mode === "login" ? (
         <form onSubmit={login} className="a-card w-full max-w-[400px] p-8 grid gap-4">
-          <div><p className="a-label">Melodiya · Admin</p><h1 className="mt-2">Giriş</h1></div>
-          <label className="grid gap-1.5"><span className="a-label">Email</span>
+          <div className="grid gap-3"><div className="theme-light"><Logo size={30} /></div><p className="a-label">Admin panel</p><h1 className="a-h1">Giriş</h1></div>
+          <label className="a-field"><span className="a-label">Email</span>
             <input className="a-input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="grid gap-1.5"><span className="a-label">Şifrə</span>
+          <label className="a-field"><span className="a-label">Şifrə</span>
             <input className="a-input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-          {err && <p role="alert" className="text-[15px] text-[var(--ember-900)]">{err}</p>}
-          <button className="a-btn mt-2" disabled={busy}>{busy ? "Yoxlanılır…" : "Daxil ol"}</button>
+          {err && <p role="alert" className="text-[15px] text-[var(--ember-700)]">{err}</p>}
+          <button className="a-btn mt-2 w-full" disabled={busy}>{busy ? "Yoxlanılır…" : "Daxil ol"}</button>
           <button type="button" className="text-[15px] underline decoration-[var(--stone)] justify-self-start" onClick={() => { setMode("forgot"); setErr(""); }}>Şifrəni unutdum</button>
         </form>
       ) : (
         <form onSubmit={forgot} className="a-card w-full max-w-[400px] p-8 grid gap-4">
-          <div><p className="a-label">Melodiya · Admin</p><h1 className="mt-2">Şifrəni bərpa et</h1></div>
+          <div className="grid gap-3"><div className="theme-light"><Logo size={30} /></div><p className="a-label">Admin panel</p><h1 className="a-h1">Şifrəni bərpa et</h1></div>
           {sent ? (
             <p role="status" className="text-[16px]">Əgər bu email admin hesabıdırsa, ona bərpa linki göndərildi. Gmail-i yoxla (Spam qovluğuna da bax). Linkə basanda yeni şifrə təyin etmə səhifəsi açılacaq.</p>
           ) : (
             <>
               <p className="text-[15px] text-[var(--slate)]">Admin email-ini yaz. Ona yeni şifrə təyin etmək üçün link göndəriləcək.</p>
-              <label className="grid gap-1.5"><span className="a-label">Email</span>
+              <label className="a-field"><span className="a-label">Email</span>
                 <input className="a-input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-              {err && <p role="alert" className="text-[15px] text-[var(--ember-900)]">{err}</p>}
+              {err && <p role="alert" className="text-[15px] text-[var(--ember-700)]">{err}</p>}
               <button className="a-btn" disabled={busy}>{busy ? "Göndərilir…" : "Bərpa linki göndər"}</button>
             </>
           )}

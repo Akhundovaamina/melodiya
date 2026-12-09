@@ -295,30 +295,75 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 }
 
 /* ============================================================
-   ADMIN — açıq rejim, eyni palitra, effektsiz (glass/noise/video yoxdur)
+   ADMIN — Melodiya brendi, iş paneli. Glass / noise / video yoxdur.
+   8px sistemi · künclər: kart 16px, düymə 10px, badge 999px · keçidlər 0.2s
    ============================================================ */
+:root { --admin-card: #F7F6F3; }
 @layer components {
-  .admin { background: var(--paper); color: var(--graphite); font-size: 16px; min-height: 100vh; }
-  .admin h1 { font-family: var(--ff-display); font-size: 40px; line-height: 1.05; }
-  .admin h2 { font-family: var(--ff-display); font-size: 26px; line-height: 1.1; }
+  .admin { background: var(--paper); color: var(--graphite); font-family: var(--ff-body); font-size: 16px; line-height: 1.5; min-height: 100vh; }
+  .admin *, .admin *::before, .admin *::after { transition-duration: .2s; }
+  .a-h1 { font-family: var(--ff-display); font-size: 40px; line-height: 1.05; letter-spacing: -.01em; }
+  .a-h2 { font-family: var(--ff-display); font-size: 24px; line-height: 1.15; }
   .a-label { font-family: var(--ff-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--slate); }
-  .a-card { background: #F6F5F2; border: 1px solid var(--line-light); border-radius: 18px; }
-  .a-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4em; min-height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: 15px; background: var(--ember-500); color: var(--graphite); transition: filter .2s; white-space: nowrap; }
-  .a-btn:hover { filter: brightness(1.05); }
-  .a-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: .4em; min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 15px; border: 1px solid var(--stone); color: var(--graphite); background: transparent; white-space: nowrap; }
-  .a-btn-ghost:hover { border-color: var(--graphite); }
-  .a-btn-danger { color: var(--ember-900); border-color: rgb(122 42 12 / .35); }
-  .a-input { width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line-light); background: #F6F5F2; color: var(--graphite); font-size: 16px; }
-  .a-input:focus { outline: none; border-color: var(--ember-700); box-shadow: 0 0 0 3px rgb(var(--rgb-ember-300) / .3); }
-  textarea.a-input { min-height: 84px; resize: vertical; }
+  .a-mono { font-family: var(--ff-mono); font-size: 14px; letter-spacing: .02em; }
+  .a-card { background: var(--admin-card); border: 1px solid var(--line-light); border-radius: 16px; }
+
+  /* Düymələr */
+  .a-btn, .a-btn-2, .a-btn-del { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 10px; font-size: 15px; white-space: nowrap; transition: background-color .2s, border-color .2s, color .2s; }
+  .a-btn { background: var(--ember-500); color: var(--graphite); font-weight: 700; }
+  .a-btn:hover { filter: brightness(1.06); }
+  .a-btn-2 { background: transparent; border: 1px solid var(--stone); color: var(--graphite); font-weight: 500; }
+  .a-btn-2:hover { border-color: var(--graphite); }
+  .a-btn-del { background: transparent; color: var(--ember-700); font-weight: 600; padding: 0 8px; }
+  .a-btn-del:hover { color: var(--ember-900); }
+  .a-btn-sm { height: 36px; padding: 0 12px; font-size: 14px; }
+  .a-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; color: var(--slate); }
+  .a-icon-btn:hover { background: rgb(var(--rgb-graphite) / .06); color: var(--graphite); }
+  .admin :focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
+
+  /* Formalar */
+  .a-field { display: grid; gap: 8px; }
+  .a-input { width: 100%; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--stone); background: var(--admin-card); color: var(--graphite); font-size: 16px; transition: box-shadow .2s, border-color .2s; }
+  textarea.a-input { height: auto; min-height: 96px; padding: 10px 12px; resize: vertical; }
   select.a-input { appearance: auto; }
-  .a-table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  .a-table th { text-align: left; font-family: var(--ff-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--slate); font-weight: 400; padding: 10px 12px; border-bottom: 1px solid var(--line-light); }
-  .a-table td { padding: 12px; border-bottom: 1px solid var(--line-light); vertical-align: top; }
-  .a-table tr:hover td { background: rgb(var(--rgb-graphite) / .02); }
+  input[type="file"].a-input { padding: 8px 12px; }
+  .a-input:focus { outline: none; border-color: var(--ember-500); box-shadow: 0 0 0 2px var(--ember-500); }
+  .a-check { width: 20px; height: 20px; accent-color: var(--ember-500); }
+
+  /* Badge */
+  .a-badge { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-family: var(--ff-mono); font-size: 12px; letter-spacing: .04em; white-space: nowrap; border: 1px solid transparent; }
+  .a-badge-ember { background: var(--ember-500); color: var(--graphite); }
+  .a-badge-tint { background: var(--ember-100); color: var(--ember-900); }
+  .a-badge-dark { background: var(--graphite-2); color: var(--paper); }
+  .a-badge-line { border-color: var(--stone); color: var(--slate); }
   .a-dot { display: inline-block; width: 10px; height: 10px; border-radius: 999px; flex: none; }
-  .a-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--line-light); background: #F6F5F2; }
-  .a-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; color: var(--slate); }
-  .a-nav a:hover { background: rgb(var(--rgb-graphite) / .04); color: var(--graphite); }
-  .a-nav a[aria-current="page"] { background: var(--graphite); color: var(--paper); }
+
+  /* Cədvəl */
+  .a-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .a-table th { text-align: left; font-family: var(--ff-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--slate); font-weight: 400; padding: 12px 16px; border-bottom: 1px solid var(--line-light); }
+  .a-table td { padding: 12px 16px; border-bottom: 1px solid var(--line-light); vertical-align: middle; }
+  .a-table tbody tr:last-child td { border-bottom: 0; }
+  .a-table tbody tr { transition: background-color .2s; }
+  .a-table tbody tr:hover { background: rgb(var(--rgb-ember-100) / .5); }
+
+  /* Filtr çipləri */
+  .a-chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--stone); font-size: 14px; color: var(--graphite); background: transparent; }
+  .a-chip:hover { border-color: var(--graphite); }
+  .a-chip[aria-current="true"] { background: var(--graphite); border-color: var(--graphite); color: var(--paper); }
+
+  /* Sidebar */
+  .a-side { background: var(--graphite); color: var(--paper); }
+  .a-side a.a-nav-item { position: relative; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 16px; border-radius: 10px; color: rgb(var(--rgb-paper) / .72); font-size: 15px; }
+  .a-side a.a-nav-item:hover { color: var(--paper); background: rgb(var(--rgb-paper) / .04); }
+  .a-side a.a-nav-item[aria-current="page"] { background: var(--graphite-2); color: var(--paper); }
+  .a-side a.a-nav-item[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--ember-500); }
+
+  /* Sətir menyusu (⋯) */
+  .a-menu { position: relative; }
+  .a-menu > summary { list-style: none; cursor: pointer; }
+  .a-menu > summary::-webkit-details-marker { display: none; }
+  .a-menu-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 200px; padding: 6px; border-radius: 12px; background: var(--admin-card); border: 1px solid var(--line-light); box-shadow: 0 16px 32px -16px rgb(var(--rgb-graphite) / .25); }
+  .a-menu-item { display: flex; width: 100%; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; font-size: 14px; color: var(--graphite); text-align: left; }
+  .a-menu-item:hover { background: rgb(var(--rgb-graphite) / .05); }
+  .a-menu-item.danger { color: var(--ember-700); }
 }

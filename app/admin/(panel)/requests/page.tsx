@@ -1,82 +1,122 @@
 import Link from "next/link";
-import { requireAdmin, STATUS, INST_NAMES, AGE_GROUPS, FORMAT_NAMES } from "@/lib/admin";
+import { requireAdmin, STATUS, INST_NAMES, FORMAT_NAMES } from "@/lib/admin";
 import { setRequestStatus, deleteRequest } from "../../actions";
-import { ConfirmButton } from "../ui";
+import { RowMenu, ConfirmButton, StatusSelect } from "../ui";
+import { PageHead, Empty, instDot } from "../kit";
 
-type SP = Promise<{ instrument?: string; age?: string; status?: string }>;
+type SP = Promise<{ instrument?: string; status?: string }>;
+type Row = { id: string; name: string; phone: string; for_whom: string; child_name: string | null; child_age: number | null; instrument_slug: string | null; age_group: string; format: string; lessons_per_week: number; preferred_time: string; status: string; admin_note: string | null; created_at: string };
+
+const fmtDate = (iso: string) => new Date(iso).toLocaleString("az-AZ", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+function chipHref(sp: Record<string, string | undefined>, key: string, value?: string) {
+  const q = new URLSearchParams();
+  Object.entries({ ...sp, [key]: value }).forEach(([k, v]) => { if (v) q.set(k, v); });
+  const s = q.toString();
+  return `/admin/requests${s ? `?${s}` : ""}`;
+}
+
+function Actions({ r }: { r: Row }) {
+  return (
+    <RowMenu>
+      <form action={setRequestStatus} className="grid gap-2 p-2">
+        <input type="hidden" name="id" value={r.id} />
+        <label className="a-label" htmlFor={`note-${r.id}`}>Qeyd</label>
+        <textarea id={`note-${r.id}`} name="admin_note" defaultValue={r.admin_note ?? ""} className="a-input !min-h-[72px] !text-[14px]" placeholder="Məs.: cümə axşamı 18:00 təyin olundu" />
+        <button className="a-btn a-btn-sm justify-self-end">Yadda saxla</button>
+      </form>
+      <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="a-menu-item">Zəng et</a>
+      <div className="border-t border-[var(--line-light)] mt-1 pt-1">
+        <ConfirmButton asMenuItem action={deleteRequest} id={r.id} label="Sil" confirm="Bu müraciət silinsin? Geri qaytarmaq olmur." />
+      </div>
+    </RowMenu>
+  );
+}
 
 export default async function Requests({ searchParams }: { searchParams: SP }) {
   const { sb } = await requireAdmin();
   const sp = await searchParams;
   let q = sb.from("trial_requests").select("*").order("created_at", { ascending: false }).limit(500);
   if (sp.instrument) q = q.eq("instrument_slug", sp.instrument);
-  if (sp.age) q = q.eq("age_group", sp.age);
   if (sp.status) q = q.eq("status", sp.status);
-  const { data: rows, error } = await q;
+  const { data, error } = await q;
+  const rows = (data ?? []) as Row[];
   const qs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
 
+  const who = (r: Row) => (
+    <>
+      <span className="font-medium">{r.name}</span>
+      {r.for_whom === "child" && <span className="block text-[13px] text-[var(--slate)]">Uşaq: {r.child_name}, {r.child_age} yaş</span>}
+      {r.admin_note && <span className="block text-[13px] text-[var(--slate)] italic">“{r.admin_note}”</span>}
+    </>
+  );
+  const inst = (r: Row) => <span className="inline-flex items-center gap-2 whitespace-nowrap"><span className="a-dot" style={instDot(r.instrument_slug)} />{r.instrument_slug ? INST_NAMES[r.instrument_slug] : "Bilmir"}</span>;
+
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="a-label">Sınaq dərsi</p><h1 className="mt-1">Müraciətlər</h1></div>
-        <a href={`/admin/export${qs ? `?${qs}` : ""}`} className="a-btn-ghost">CSV yüklə</a>
+    <div className="max-w-[1280px]">
+      <PageHead label="Sınaq dərsi" title="Müraciətlər" sub={`${rows.length} müraciət`} action={<a href={`/admin/export${qs ? `?${qs}` : ""}`} className="a-btn">CSV yüklə</a>} />
+
+      <div className="grid gap-3 mb-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="a-label w-16">Alət</span>
+          <Link href={chipHref(sp, "instrument")} className="a-chip" aria-current={!sp.instrument}>Hamısı</Link>
+          {Object.entries(INST_NAMES).map(([k, v]) => (
+            <Link key={k} href={chipHref(sp, "instrument", k)} className="a-chip" aria-current={sp.instrument === k}><span className="a-dot" style={instDot(k)} />{v}</Link>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="a-label w-16">Status</span>
+          <Link href={chipHref(sp, "status")} className="a-chip" aria-current={!sp.status}>Hamısı</Link>
+          {STATUS.map((s) => <Link key={s.v} href={chipHref(sp, "status", s.v)} className="a-chip" aria-current={sp.status === s.v}>{s.l}</Link>)}
+        </div>
       </div>
 
-      <form className="a-card p-4 flex flex-wrap gap-3 items-end">
-        <label className="grid gap-1"><span className="a-label">Alət</span>
-          <select name="instrument" defaultValue={sp.instrument ?? ""} className="a-input min-w-[160px]">
-            <option value="">Hamısı</option>
-            {Object.entries(INST_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select></label>
-        <label className="grid gap-1"><span className="a-label">Yaş qrupu</span>
-          <select name="age" defaultValue={sp.age ?? ""} className="a-input min-w-[140px]">
-            <option value="">Hamısı</option>
-            {AGE_GROUPS.map((a) => <option key={a} value={a}>{a.replace("-", "–")}</option>)}
-          </select></label>
-        <label className="grid gap-1"><span className="a-label">Status</span>
-          <select name="status" defaultValue={sp.status ?? ""} className="a-input min-w-[180px]">
-            <option value="">Hamısı</option>
-            {STATUS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-          </select></label>
-        <button className="a-btn">Filtrlə</button>
-        {qs && <Link href="/admin/requests" className="a-btn-ghost">Təmizlə</Link>}
-      </form>
+      {error && <p className="mb-4 text-[var(--ember-700)]">Xəta: {error.message}</p>}
 
-      {error && <p className="text-[var(--ember-900)]">Xəta: {error.message}</p>}
-      <div className="a-card overflow-x-auto">
-        <table className="a-table min-w-[900px]">
-          <thead><tr><th>Tarix</th><th>Kim</th><th>Telefon</th><th>Alət</th><th>Yaş</th><th>Format · vaxt</th><th>Status</th><th></th></tr></thead>
+      {/* Desktop: cədvəl */}
+      <div className="a-card hidden lg:block">
+        <table className="a-table">
+          <thead><tr><th>Ad</th><th>Telefon</th><th>Alət</th><th>Yaş qrupu</th><th>Format</th><th>Status</th><th>Tarix</th><th className="w-12"><span className="sr-only">Əməliyyatlar</span></th></tr></thead>
           <tbody>
-            {(rows ?? []).map((r) => (
+            {rows.map((r) => (
               <tr key={r.id}>
-                <td className="whitespace-nowrap text-[var(--slate)]">{new Date(r.created_at).toLocaleString("az-AZ", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
-                <td>
-                  <b>{r.name}</b>
-                  {r.for_whom === "child" && <div className="text-[14px] text-[var(--slate)]">Uşaq: {r.child_name}, {r.child_age} yaş</div>}
-                </td>
-                <td className="whitespace-nowrap"><a href={`tel:${String(r.phone).replace(/\s/g, "")}`} className="underline decoration-[var(--stone)]">{r.phone}</a></td>
-                <td className="whitespace-nowrap">
-                  <span className="inline-flex items-center gap-2"><span className="a-dot" style={{ background: r.instrument_slug ? `var(--inst-${r.instrument_slug})` : "var(--stone)", boxShadow: "inset 0 0 0 1px rgb(0 0 0 / .1)" }} />{r.instrument_slug ? INST_NAMES[r.instrument_slug] : "Bilmir"}</span>
-                </td>
-                <td className="whitespace-nowrap">{String(r.age_group).replace("-", "–")}</td>
-                <td className="text-[14px]">{FORMAT_NAMES[r.format]} · {r.lessons_per_week}×<div className="text-[var(--slate)]">{r.preferred_time}</div></td>
-                <td>
-                  <form action={setRequestStatus} className="grid gap-2 min-w-[190px]">
-                    <input type="hidden" name="id" value={r.id} />
-                    <select name="status" defaultValue={r.status} className="a-input">
-                      {STATUS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
-                    </select>
-                    <input name="admin_note" defaultValue={r.admin_note ?? ""} placeholder="Qeyd" className="a-input" />
-                    <button className="a-btn-ghost">Yadda saxla</button>
-                  </form>
-                </td>
-                <td><ConfirmButton action={deleteRequest} id={r.id} label="Sil" confirm="Bu müraciət silinsin? Geri qaytarmaq olmur." /></td>
+                <td>{who(r)}</td>
+                <td className="a-mono whitespace-nowrap"><a href={`tel:${r.phone.replace(/\s/g, "")}`} className="hover:text-[var(--ember-700)]">{r.phone}</a></td>
+                <td>{inst(r)}</td>
+                <td className="a-mono">{r.age_group.replace("-", "–")}</td>
+                <td className="whitespace-nowrap">{FORMAT_NAMES[r.format]} <span className="a-mono text-[13px] text-[var(--slate)]">· {r.lessons_per_week}×</span><span className="block text-[13px] text-[var(--slate)]">{r.preferred_time}</span></td>
+                <td><StatusSelect action={setRequestStatus} id={r.id} value={r.status} options={[...STATUS]} /></td>
+                <td className="a-mono text-[13px] text-[var(--slate)] whitespace-nowrap">{fmtDate(r.created_at)}</td>
+                <td className="text-right"><Actions r={r} /></td>
               </tr>
             ))}
-            {!rows?.length && <tr><td colSpan={8} className="text-center text-[var(--slate)] py-10">Müraciət yoxdur.</td></tr>}
           </tbody>
         </table>
+        {!rows.length && <div className="px-4"><Empty>Bu filtrə uyğun müraciət yoxdur</Empty></div>}
       </div>
+
+      {/* Mobil / planşet: kart siyahısı */}
+      <ul className="lg:hidden grid gap-3">
+        {rows.map((r) => (
+          <li key={r.id} className="a-card p-4 grid gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">{who(r)}</div>
+              <Actions r={r} />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px]">
+              {inst(r)}
+              <span className="a-mono">{r.age_group.replace("-", "–")}</span>
+              <span>{FORMAT_NAMES[r.format]} · {r.lessons_per_week}×</span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="a-mono">{r.phone}</a>
+              <StatusSelect action={setRequestStatus} id={r.id} value={r.status} options={[...STATUS]} />
+            </div>
+            <p className="a-mono text-[12px] text-[var(--slate)]">{fmtDate(r.created_at)} · {r.preferred_time}</p>
+          </li>
+        ))}
+        {!rows.length && <Empty>Bu filtrə uyğun müraciət yoxdur</Empty>}
+      </ul>
     </div>
   );
 }
