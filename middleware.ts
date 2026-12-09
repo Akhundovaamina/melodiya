@@ -17,6 +17,11 @@ export async function middleware(req: NextRequest) {
   });
 
   const isLogin = req.nextUrl.pathname === "/admin/login";
+  // Email bərpa linki: kod hələ sessiyaya çevrilməyib, yoxlamasız buraxılır (route özü yoxlayır)
+  if (req.nextUrl.pathname === "/admin/auth/callback") {
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return res;
+  }
   const { data: { user } } = await sb.auth.getUser();
 
   const redirect = (path: string) => {

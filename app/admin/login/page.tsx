@@ -1,17 +1,23 @@
 "use client";
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+
+const ERR: Record<string, string> = {
+  forbidden: "Bu hesabın admin icazəsi yoxdur.",
+  link: "Bərpa linki etibarsızdır və ya vaxtı keçib. Yenisini istə.",
+};
 
 function LoginForm() {
   const params = useSearchParams();
+  const [mode, setMode] = useState<"login" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(params.get("e") === "forbidden" ? "Bu hesabın admin icazəsi yoxdur." : "");
+  const [err, setErr] = useState(ERR[params.get("e") ?? ""] ?? "");
+  const [sent, setSent] = useState(false);
 
-  async function submit(e: React.FormEvent) {
+  async function login(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setErr("");
     const { error } = await supabaseBrowser().auth.signInWithPassword({ email: email.trim(), password });
@@ -19,24 +25,47 @@ function LoginForm() {
     window.location.href = "/admin";
   }
 
+  async function forgot(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setErr("");
+    const redirectTo = `${window.location.origin}/admin/auth/callback?next=/admin/password`;
+    const { error } = await supabaseBrowser().auth.resetPasswordForEmail(email.trim(), { redirectTo });
+    setBusy(false);
+    // Hesabın olub-olmadığını açıqlamırıq: hər halda eyni mesaj
+    if (error && /rate|limit/i.test(error.message)) { setErr("Çox tez-tez cəhd edildi. Bir az sonra yenidən yoxla."); return; }
+    setSent(true);
+  }
+
   return (
     <main className="admin flex items-center justify-center p-6">
-      <form onSubmit={submit} className="a-card w-full max-w-[400px] p-8 grid gap-4">
-        <div>
-          <p className="a-label">Melodiya · Admin</p>
-          <h1 className="mt-2">Giriş</h1>
-        </div>
-        <label className="grid gap-1.5">
-          <span className="a-label">Email</span>
-          <input className="a-input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label className="grid gap-1.5">
-          <span className="a-label">Şifrə</span>
-          <input className="a-input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        {err && <p role="alert" className="text-[15px] text-[var(--ember-900)]">{err}</p>}
-        <button className="a-btn mt-2" disabled={busy}>{busy ? "Yoxlanılır…" : "Daxil ol"}</button>
-      </form>
+      {mode === "login" ? (
+        <form onSubmit={login} className="a-card w-full max-w-[400px] p-8 grid gap-4">
+          <div><p className="a-label">Melodiya · Admin</p><h1 className="mt-2">Giriş</h1></div>
+          <label className="grid gap-1.5"><span className="a-label">Email</span>
+            <input className="a-input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="grid gap-1.5"><span className="a-label">Şifrə</span>
+            <input className="a-input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          {err && <p role="alert" className="text-[15px] text-[var(--ember-900)]">{err}</p>}
+          <button className="a-btn mt-2" disabled={busy}>{busy ? "Yoxlanılır…" : "Daxil ol"}</button>
+          <button type="button" className="text-[15px] underline decoration-[var(--stone)] justify-self-start" onClick={() => { setMode("forgot"); setErr(""); }}>Şifrəni unutdum</button>
+        </form>
+      ) : (
+        <form onSubmit={forgot} className="a-card w-full max-w-[400px] p-8 grid gap-4">
+          <div><p className="a-label">Melodiya · Admin</p><h1 className="mt-2">Şifrəni bərpa et</h1></div>
+          {sent ? (
+            <p role="status" className="text-[16px]">Əgər bu email admin hesabıdırsa, ona bərpa linki göndərildi. Gmail-i yoxla (Spam qovluğuna da bax). Linkə basanda yeni şifrə təyin etmə səhifəsi açılacaq.</p>
+          ) : (
+            <>
+              <p className="text-[15px] text-[var(--slate)]">Admin email-ini yaz. Ona yeni şifrə təyin etmək üçün link göndəriləcək.</p>
+              <label className="grid gap-1.5"><span className="a-label">Email</span>
+                <input className="a-input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+              {err && <p role="alert" className="text-[15px] text-[var(--ember-900)]">{err}</p>}
+              <button className="a-btn" disabled={busy}>{busy ? "Göndərilir…" : "Bərpa linki göndər"}</button>
+            </>
+          )}
+          <button type="button" className="text-[15px] underline decoration-[var(--stone)] justify-self-start" onClick={() => { setMode("login"); setSent(false); setErr(""); }}>← Girişə qayıt</button>
+        </form>
+      )}
     </main>
   );
 }
