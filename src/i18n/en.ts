@@ -104,7 +104,7 @@ const en: Dict = {
     ],
     pack: "Duet package",
     packText: (p: number) => `The two of you together — ${p}% off.`,
-    cta: "Book a duet trial",
+    cta: "Sign up as a duet",
   },
   teachers: {
     label: "07 / 12",

@@ -51,9 +51,9 @@ export async function getUpcomingConcert(): Promise<Concert | null> {
 
 export async function getPastConcerts(): Promise<PastConcert[]> {
   return safe(async () => {
-    const { data, error } = await supabasePublic().from("concerts").select("id,title,starts_at,caption").eq("is_published", true).lt("starts_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(4);
+    const { data, error } = await supabasePublic().from("concerts").select("id,title,starts_at,caption,poster_url").eq("is_published", true).lt("starts_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(4);
     if (error) throw error;
-    return (data ?? []).map((r) => ({ id: r.id, title: r.title, date: String(r.starts_at).slice(0, 10), caption: r.caption }));
+    return (data ?? []).map((r) => ({ id: r.id, title: r.title, date: String(r.starts_at).slice(0, 10), caption: r.caption, image: r.poster_url }));
   }, () => mock.pastConcerts, "past concerts");
 }
 

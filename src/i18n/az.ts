@@ -102,7 +102,7 @@ const az = {
     ],
     pack: "Duet paketi",
     packText: (p: number) => `İkiniz birlikdə — ${p}% endirim.`,
-    cta: "Duet sınaq dərsinə yazıl",
+    cta: "Duet olaraq yazıl",
   },
   teachers: {
     label: "07 / 12",

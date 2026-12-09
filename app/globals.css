@@ -252,8 +252,16 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
 @keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 @keyframes rise { from { opacity: 1; transform: translateY(0) scale(.8); } to { opacity: 0; transform: translateY(-120px) scale(1.15); } }
 
-.duet-vinyl { transform-origin: 100px 100px; animation: spin 24s linear infinite; animation-play-state: paused; }
-.group:hover .duet-vinyl { animation-play-state: running; }
+/* Duet — albom üzlüyündən çıxan vinil */
+.duet-vinyl-spin { animation: spin 20s linear infinite; }
+.duet-vinyl-boost { animation: spin 7s linear infinite; animation-play-state: paused; }
+.duet-disc { transition: transform .7s cubic-bezier(.22, 1, .36, 1); }
+.duet-sleeve { transition: transform .7s cubic-bezier(.22, 1, .36, 1), box-shadow .7s cubic-bezier(.22, 1, .36, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .duet-card:hover .duet-disc { transform: translate(22px, -26px); }
+  .duet-card:hover .duet-vinyl-boost { animation-play-state: running; }
+  .duet-card:hover .duet-sleeve { transform: translateY(-4px); }
+}
 .sparkle { animation: twinkle 3.6s ease-in-out infinite; transform-origin: center; }
 .marquee-track { animation: marquee 60s linear infinite; }
 .marquee:hover .marquee-track { animation-play-state: paused; }

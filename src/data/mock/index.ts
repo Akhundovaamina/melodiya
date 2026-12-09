@@ -26,8 +26,8 @@ export const upcomingConcert: Concert = {
   venue: "Nümunə zal, Bakı",
   seat_limit: 40,
   registered: 28,
-  video_url: null,
-  poster_url: null,
+  video_url: "/concert/loop.mp4",
+  poster_url: "/concert/poster.webp",
   is_published: true,
   program: [
     { performer: "Nigar", age: 9, instrument_slug: "piano", months_studying: 6 },
@@ -40,8 +40,8 @@ export const upcomingConcert: Concert = {
 };
 
 export const pastConcerts: PastConcert[] = [
-  { id: "p1", title: "Payız konserti", date: "2026-10-18", caption: "18 ifaçı · 7 yaşdan 66 yaşa" },
-  { id: "p2", title: "Yay axşamı", date: "2026-06-21", caption: "Açıq havada, 14 ifaçı" },
+  { id: "p1", title: "Payız konserti", date: "2026-10-18", caption: "18 ifaçı · 7 yaşdan 66 yaşa", image: "/concert/autumn.webp" },
+  { id: "p2", title: "Yay axşamı", date: "2026-06-21", caption: "Açıq havada, 14 ifaçı", image: "/concert/summer.webp" },
 ];
 
 export const reviews: Review[] = [

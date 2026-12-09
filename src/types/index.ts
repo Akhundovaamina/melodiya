@@ -49,6 +49,7 @@ export interface PastConcert {
   title: string;
   date: string;
   caption: string;
+  image: string | null;
 }
 
 export interface Review {

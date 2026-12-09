@@ -11,7 +11,7 @@ export const isPhone = (v: string) => PHONE_RE.test(v.trim().replace(/[-()]/g, "
 
 
 export function Concert({ concert, past, instruments }: { concert: ConcertT | null; past: PastConcert[]; instruments: Instrument[] }) {
-  const { t, lang } = useSite();
+  const { t, lang, reducedMotion } = useSite();
   const [registered, setRegistered] = useState(concert?.registered ?? 0);
   const [days, setDays] = useState<number | null>(null);
   const [mode, setMode] = useState<"idle" | "form" | "ticket">("idle");
@@ -60,7 +60,18 @@ export function Concert({ concert, past, instruments }: { concert: ConcertT | nu
       {/* Səhnə işığı (video yoxdursa poster) */}
       <div className="absolute inset-0" aria-hidden>
         {concert?.video_url ? (
-          <video className="w-full h-full object-cover opacity-50" src={concert.video_url} poster={concert.poster_url ?? undefined} autoPlay muted loop playsInline preload="metadata" />
+          // Tələbə ifası: səssiz loop, bölmənin yuxarı hissəsində; aşağıya doğru qrafitə qarışır
+          <div className="absolute inset-x-0 top-0 h-[78vh] md:h-[92vh]">
+            <video
+              key={concert.video_url}
+              className="w-full h-full object-cover object-[35%_55%] opacity-[.62]"
+              src={concert.video_url}
+              poster={concert.poster_url ?? undefined}
+              autoPlay={!reducedMotion}
+              muted loop playsInline preload="metadata"
+            />
+            <div className="absolute inset-0" style={{ background: "radial-gradient(80% 70% at 30% 45%, transparent, rgb(var(--rgb-graphite) / .55))" }} />
+          </div>
         ) : (
           <div className="absolute inset-0">
             <div className="absolute left-1/2 -top-[20%] -translate-x-1/2 w-[90vw] h-[90vw] max-w-[1200px] max-h-[1200px] rounded-full" style={{ background: "radial-gradient(closest-side, rgb(var(--rgb-ember-300) / .18), rgb(var(--rgb-ember-500) / .07) 55%, transparent)", animation: "breathe 9s ease-in-out infinite" }} />
@@ -165,15 +176,17 @@ export function Concert({ concert, past, instruments }: { concert: ConcertT | nu
               <p className="mt-14 mono-label text-ink/60">{t.concert.past}</p>
               <div className="mt-5 grid grid-cols-2 gap-3">
                 {past.map((pc, i) => (
-                  <figure key={pc.id} className="relative rounded-[20px] overflow-hidden aspect-[4/5] bg-ink/5 border border-ink/10">
-                    <div className="absolute inset-0" aria-hidden style={{ background: i % 2 ? "radial-gradient(80% 60% at 30% 30%, rgb(var(--rgb-ember-700) / .35), transparent)" : "radial-gradient(70% 60% at 60% 40%, rgb(var(--rgb-ember-300) / .25), transparent)" }} />
-                    <svg className="absolute inset-0 w-full h-full opacity-30" viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden>
-                      {[0, 1, 2, 3, 4].map((l) => <line key={l} x1="0" x2="100" y1={70 + l * 5} y2={66 + l * 5} stroke="var(--ash)" strokeWidth=".3" />)}
-                    </svg>
+                  <figure key={pc.id} className="group relative rounded-[20px] overflow-hidden aspect-[4/5] bg-ink/5 border border-ink/10">
+                    {pc.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={pc.image} alt={pc.title} loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-[1200ms] group-hover:scale-[1.05]" style={{ transitionTimingFunction: "var(--ease-soft)" }} />
+                    )}
+                    {pc.image && <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, transparent 35%, rgb(var(--rgb-graphite) / .88))" }} />}
+                    {!pc.image && <div className="absolute inset-0" aria-hidden style={{ background: i % 2 ? "radial-gradient(80% 60% at 30% 30%, rgb(var(--rgb-ember-700) / .35), transparent)" : "radial-gradient(70% 60% at 60% 40%, rgb(var(--rgb-ember-300) / .25), transparent)" }} />}
                     <figcaption className="absolute inset-x-0 bottom-0 p-4">
-                      <p className="mono-label text-ink/60">{fmtDate(pc.date + "T12:00:00+04:00", t.months, lang, false, true)}</p>
+                      <p className="mono-label text-ink/70">{fmtDate(pc.date + "T12:00:00+04:00", t.months, lang, false, true)}</p>
                       <p className="font-display text-[22px] leading-tight mt-1">{pc.title}</p>
-                      <p className="text-[14px] text-ink/60 mt-1">{pc.caption}</p>
+                      <p className="text-[14px] text-ink/75 mt-1">{pc.caption}</p>
                     </figcaption>
                   </figure>
                 ))}

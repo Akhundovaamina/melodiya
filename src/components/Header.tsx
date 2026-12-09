@@ -161,7 +161,7 @@ export function MobileBar({ contact }: { contact: ContactInfo }) {
   const { t, goToForm } = useSite();
   return (
     <div className="theme-dark md:hidden fixed bottom-0 inset-x-0 z-40 p-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
-      <div className="glass rounded-[22px] grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1.5 p-1.5">
+      <div className="rounded-[22px] grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1.5 p-1.5 border border-[rgb(var(--rgb-paper)/.12)]" style={{ background: "rgb(var(--rgb-graphite) / .88)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", boxShadow: "0 18px 40px -18px rgb(var(--rgb-graphite) / .6)" }}>
         <button type="button" onClick={() => goToForm({})} className="btn btn-primary !min-h-12 !px-3 !text-[15px]">{t.mobileBar.trial}</button>
         <a href={`https://wa.me/${contact.whatsapp}`} target="_blank" rel="noopener" className="btn btn-outline !min-h-12 !px-2 !text-[15px] !gap-1.5">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1L4 20z" /><path d="M9 9.5c.3 2 2.5 4.2 4.5 4.5l1-1 2 1-.5 1.5c-3 .5-8-4.5-7.5-7.5l1.5-.5 1 2-1 1" /></svg>
